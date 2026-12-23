@@ -32,6 +32,11 @@ import {
   STATUS_CONFIG,
 } from './StatusControl';
 import { WeekFilterControl } from './WeekFilterControl';
+import {
+  ProjectWeekLoadBars,
+  WeeklyDayLoadChart,
+  WeeklyGanttChart,
+} from './PlanVisuals';
 
 interface GeneralPlanViewProps {
   weekKey: string;
@@ -88,12 +93,23 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
   const [projectFilter, setProjectFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dayFilter, setDayFilter] = useState<string | null>(null);
 
   useEffect(() => {
     setFocus(generalPlan?.focus || '');
     setGoals(generalPlan?.goals || '');
     setBlockers(generalPlan?.blockers || '');
   }, [weekKey, generalPlan?.id, generalPlan?.updatedAt, generalPlan?.focus, generalPlan?.goals, generalPlan?.blockers]);
+
+  useEffect(() => {
+    setDayFilter(null);
+  }, [weekKey]);
+
+  useEffect(() => {
+    if (!includeOverdueCarried && dayFilter === 'carried') {
+      setDayFilter(null);
+    }
+  }, [includeOverdueCarried, dayFilter]);
 
   const isDirty =
     focus !== (generalPlan?.focus || '') ||
@@ -125,6 +141,11 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
         if (projectFilter !== 'all' && t.projectId !== projectFilter) return false;
         if (assigneeFilter !== 'all' && t.assigneeId !== assigneeFilter) return false;
         if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+        if (dayFilter === 'carried') {
+          if (!isTaskCarriedOverForWeek(t, weekKey)) return false;
+        } else if (dayFilter) {
+          if (t.dueDate !== dayFilter) return false;
+        }
         if (q) {
           const projName = projectMap.get(t.projectId)?.name.toLowerCase() || '';
           const memName = memberMap.get(t.assigneeId)?.name.toLowerCase() || '';
@@ -139,7 +160,7 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
         return true;
       })
     );
-  }, [weekTasks, projectFilter, assigneeFilter, statusFilter, searchQuery, projectMap, memberMap]);
+  }, [weekTasks, projectFilter, assigneeFilter, statusFilter, dayFilter, weekKey, searchQuery, projectMap, memberMap]);
 
   const stats = useMemo(() => {
     const todo = weekTasks.filter((t) => t.status === 'Cần làm').length;
@@ -154,7 +175,8 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
     searchQuery.trim() !== '' ||
     projectFilter !== 'all' ||
     assigneeFilter !== 'all' ||
-    statusFilter !== 'all';
+    statusFilter !== 'all' ||
+    dayFilter !== null;
 
   const handleSave = async () => {
     if (!canEditPlan || saving) return;
@@ -395,6 +417,33 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
         ))}
       </div>
 
+      {/* Weekly Visual Breakdown Charts */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <WeeklyDayLoadChart
+          weekKey={weekKey}
+          weekTasks={weekTasks}
+          includeOverdueCarried={includeOverdueCarried}
+          selectedDayFilter={dayFilter}
+          onSelectDayFilter={setDayFilter}
+        />
+        <ProjectWeekLoadBars
+          projects={projects}
+          weekTasks={weekTasks}
+          selectedProjectId={projectFilter}
+          onSelectProject={setProjectFilter}
+        />
+      </div>
+
+      {/* Interactive Gantt Chart */}
+      <WeeklyGanttChart
+        baseWeekKey={weekKey}
+        projects={projects}
+        tasks={tasks}
+        members={members}
+        onOpenProject={onOpenProject}
+        onEditTask={onEditTask}
+      />
+
       {/* Auto-Pulled Weekly Tasks Table */}
       <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4">
@@ -405,7 +454,13 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 Hiển thị {filteredTasks.length} / {weekTasks.length} công việc
-                {includeOverdueCarried ? ' (gồm việc tồn đọng quá hạn từ tuần trước)' : ''}.
+                {includeOverdueCarried ? ' (gồm việc tồn đọng quá hạn từ tuần trước)' : ''}
+                {dayFilter === 'carried'
+                  ? ' · Đang lọc: Tồn cũ quá hạn'
+                  : dayFilter
+                  ? ` · Đang lọc hạn ngày ${formatDateVN(dayFilter)}`
+                  : ''}
+                .
               </p>
             </div>
             {canEditTasks && (
@@ -479,6 +534,7 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
                   setProjectFilter('all');
                   setAssigneeFilter('all');
                   setStatusFilter('all');
+                  setDayFilter(null);
                 }}
                 className="h-9 rounded-lg px-2.5 text-xs font-medium text-blue-600 hover:bg-blue-50 whitespace-nowrap"
               >

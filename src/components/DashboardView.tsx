@@ -23,15 +23,12 @@ import {
   TaskStatus,
 } from '../types';
 import {
-  calculateProjectProgress,
   formatDateVN,
   formatMonthVN,
   getCurrentMonthISO,
   getTodayISO,
-  isProjectOverdue,
   isTaskOverdue,
   matchesMonthFilter,
-  sortProjectsOverdueAndRecency,
   sortTasksOverdueAndRecency,
   TASK_STATUSES,
 } from '../utils/formatters';
@@ -41,6 +38,7 @@ import {
 } from '../utils/pdfExport';
 import { Avatar } from './Avatar';
 import { MonthFilterControl } from './MonthFilterControl';
+import { ProjectProgressCharts } from './ProjectProgressCharts';
 import {
   InlineStatusSelect,
   OverdueTag,
@@ -428,11 +426,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setFilterStatus('all');
   };
 
-  const sortedProjects = useMemo(
-    () => sortProjectsOverdueAndRecency(projects, tasks),
-    [projects, tasks]
-  );
-
   const sortedFilteredTasks = useMemo(
     () => sortTasksOverdueAndRecency(filteredTasks),
     [filteredTasks]
@@ -681,6 +674,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </button>
       </section>
+
+      {/* Tier 1.5: Portfolio Project Progress Charts (Health Donut + 0-100% Bars) */}
+      <ProjectProgressCharts
+        projects={projects}
+        tasks={tasks}
+        members={members}
+        onOpenProject={onOpenProject}
+        onOpenProjects={onOpenProjects}
+      />
 
       {/* Tier 2: Donut Status Distribution + Role/Focus Progress Breakdown */}
       <section
@@ -1196,10 +1198,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Main 2-Column Executive Grid: Workload + Project Health */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Workload by Member */}
-        <section className="xl:col-span-8 rounded-xl border border-slate-200 bg-white overflow-hidden">
+      {/* Workload by Member (Full Width) */}
+      <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
@@ -1385,97 +1385,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </table>
             </div>
           )}
-        </section>
-
-        {/* Project Progress Summary */}
-        <section className="xl:col-span-4 rounded-xl border border-slate-200 bg-white flex flex-col">
-          <div className="flex items-start justify-between gap-2 border-b border-slate-200 px-5 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Tiến độ dự án
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Tự động tính theo tỉ lệ đầu việc hoàn thành
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenProjects}
-              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0 mt-0.5"
-            >
-              <span>Xem tất cả</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div className="divide-y divide-slate-100 flex-1">
-            {sortedProjects.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-slate-500">
-                Chưa có dự án nào.
-              </div>
-            ) : (
-              sortedProjects.map((proj) => {
-                const { total, completed, percentage } = calculateProjectProgress(
-                  proj.id,
-                  tasks
-                );
-                const manager = memberMap.get(proj.managerId);
-                const projectOverdue = isProjectOverdue(proj, tasks);
-
-                return (
-                  <button
-                    key={proj.id}
-                    type="button"
-                    onClick={() => onOpenProject(proj.id)}
-                    className="block w-full px-5 py-4 text-left hover:bg-slate-50 transition-colors group"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
-                          {proj.code && (
-                            <span className="mr-1.5 font-mono text-xs font-semibold text-blue-700">
-                              {proj.code}
-                            </span>
-                          )}
-                          {proj.name}
-                        </span>
-                      </div>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-blue-600" />
-                    </div>
-
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span>QL: {manager?.name || 'Chưa phân công'}</span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={`tabular-nums ${
-                          projectOverdue ? 'font-semibold text-rose-700' : ''
-                        }`}
-                      >
-                        Hạn {formatDateVN(proj.endDate)}
-                        {projectOverdue ? ' (Quá hạn)' : ''}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 flex items-center gap-3">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            percentage === 100 ? 'bg-emerald-600' : 'bg-blue-600'
-                          }`}
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
-                      <span className="w-20 text-right font-mono text-xs font-medium text-slate-700 tabular-nums">
-                        {percentage}% ({completed}/{total})
-                      </span>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </section>
-      </div>
+      </section>
 
       {/* Filtered Tasks Overview Table */}
       <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">

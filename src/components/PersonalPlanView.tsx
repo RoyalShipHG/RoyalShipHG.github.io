@@ -35,6 +35,10 @@ import {
   STATUS_CONFIG,
 } from './StatusControl';
 import { WeekFilterControl } from './WeekFilterControl';
+import {
+  MemberWeekMiniStrip,
+  MemberWorkloadComparison,
+} from './PlanVisuals';
 
 interface PersonalPlanViewProps {
   currentUser: AuthUser;
@@ -384,6 +388,19 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
         </div>
       </div>
 
+      {/* Submission Progress & Workload Comparison */}
+      {members.length > 0 && (
+        <MemberWorkloadComparison
+          rows={allMemberRows}
+          updatedCount={updatedCount}
+          totalMembers={members.length}
+          selectedMemberId={selectedMemberId}
+          onSelectMember={(id) =>
+            setSelectedMemberId((cur) => (cur === id ? null : id))
+          }
+        />
+      )}
+
       {/* All Company Members Summary Table */}
       <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         {members.length === 0 ? (
@@ -704,6 +721,13 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Mini T2 → CN Deadline Strip */}
+          <MemberWeekMiniStrip
+            weekKey={weekKey}
+            tasks={selectedMemberTasks}
+            onEditTask={onEditTask}
+          />
 
           {/* Member's Auto-Pulled Weekly Tasks */}
           <div>
