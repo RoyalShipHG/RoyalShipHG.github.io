@@ -1,0 +1,349 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authorized application user profile and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member", "viewer"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Marine engineering team member assignable to ship design projects and tasks.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "role", "email", "color", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Ship design project of Công ty Hoàng Gia.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "managerId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "description", "startDate", "endDate", "managerId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Engineering task belonging to a ship design project.",
+      "type": "object",
+      "properties": {
+        "taskCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "dossierCode": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "dossierPath": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assigneeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Cao", "Trung bình", "Thấp"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Cần làm", "Đang thực hiện", "Chờ duyệt", "Hoàn thành"]
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "projectId", "assigneeId", "priority", "status", "dueDate", "notes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserNotificationPrefs": {
+      "title": "UserNotificationPrefs",
+      "description": "Stores per-user watermark timestamp for unread activity notifications.",
+      "type": "object",
+      "properties": {
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["lastSeenAt", "updatedAt"]
+    },
+    "TaskTemplate": {
+      "title": "TaskTemplate",
+      "description": "Admin-managed standard task catalog entry with code ID, detailed description, and default notes.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "dossierCode": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "title", "notes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WeeklyPlan": {
+      "title": "WeeklyPlan",
+      "description": "Weekly focus, goals, and blockers notes for the company general plan or an individual team member plan.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": ["general", "member"]
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "focus": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "goals": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "blockers": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["scope", "weekKey", "memberId", "ownerEmail", "focus", "goals", "blockers", "updatedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authorized application accounts with role-based permissions."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserNotificationPrefs" },
+      "description": "Per-user notification watermark preferences."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Engineering team directory for task and project assignment."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Ship design projects."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Ship design tasks linked to projects."
+    },
+    "/taskCatalog/{templateId}": {
+      "schema": { "$ref": "#/entities/TaskTemplate" },
+      "description": "Standard task catalog managed by Admin."
+    },
+    "/weeklyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/WeeklyPlan" },
+      "description": "Weekly plan focus notes for general company plan and per-member personal plans."
+    }
+  }
+}

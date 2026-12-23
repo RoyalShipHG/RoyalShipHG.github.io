@@ -1,0 +1,388 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'trungkienkdt@gmail.com';
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasActiveProfile() {
+      return isVerified() &&
+        exists(userDocPath(request.auth.uid)) &&
+        get(userDocPath(request.auth.uid)).data.active == true;
+    }
+
+    function userRole() {
+      return get(userDocPath(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (hasActiveProfile() && userRole() == 'admin');
+    }
+
+    function isMember() {
+      return hasActiveProfile() && userRole() == 'member';
+    }
+
+    function isAuthorizedUser() {
+      return isBootstrappedAdmin() || hasActiveProfile();
+    }
+
+    // Validation helpers
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['admin', 'member', 'viewer'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['name', 'role', 'email', 'color', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'role', 'email', 'color', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.color is string && data.color.size() == 7 && data.color.matches('^#[0-9a-fA-F]{6}$') &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['name', 'description', 'startDate', 'endDate', 'managerId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'name', 'description', 'startDate', 'endDate', 'managerId', 'createdBy', 'createdByName', 'createdAt', 'updatedAt']) &&
+        (!('code' in data) || (data.code is string && data.code.size() <= 30)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.description is string && data.description.size() <= 1500 &&
+        data.startDate is string && data.startDate.size() <= 20 &&
+        data.endDate is string && data.endDate.size() <= 20 &&
+        data.managerId is string && data.managerId.size() <= 80 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'projectId', 'assigneeId', 'priority', 'status', 'dueDate', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['taskCode', 'dossierCode', 'dossierPath', 'title', 'projectId', 'assigneeId', 'priority', 'status', 'dueDate', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt']) &&
+        (!('taskCode' in data) || (data.taskCode is string && data.taskCode.size() <= 40)) &&
+        (!('dossierCode' in data) || (data.dossierCode is string && data.dossierCode.size() <= 60)) &&
+        (!('dossierPath' in data) || (data.dossierPath is string && data.dossierPath.size() <= 500)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        isValidId(data.projectId) &&
+        data.assigneeId is string && data.assigneeId.size() <= 128 &&
+        data.priority in ['Cao', 'Trung bình', 'Thấp'] &&
+        data.status in ['Cần làm', 'Đang thực hiện', 'Chờ duyệt', 'Hoàn thành'] &&
+        data.dueDate is string && data.dueDate.size() <= 20 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTaskTemplate(data) {
+      return data.keys().hasAll(['code', 'title', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['projectId', 'code', 'dossierCode', 'title', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        (!('projectId' in data) || data.projectId == '' || isValidId(data.projectId)) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+        (!('dossierCode' in data) || (data.dossierCode is string && data.dossierCode.size() <= 60)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPrefs(data) {
+      return data.keys().hasAll(['lastSeenAt', 'updatedAt']) &&
+        data.keys().hasOnly(['lastSeenAt', 'updatedAt']) &&
+        data.lastSeenAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWeeklyPlan(data) {
+      return data.keys().hasAll(['scope', 'weekKey', 'memberId', 'ownerEmail', 'focus', 'goals', 'blockers', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['scope', 'weekKey', 'memberId', 'ownerEmail', 'focus', 'goals', 'blockers', 'updatedBy', 'updatedByName', 'createdAt', 'updatedAt']) &&
+        data.scope in ['general', 'member'] &&
+        data.weekKey is string && data.weekKey.size() == 8 && data.weekKey.matches('^\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])$') &&
+        data.memberId is string && data.memberId.size() <= 128 &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 160 &&
+        data.focus is string && data.focus.size() <= 1500 &&
+        data.goals is string && data.goals.size() <= 1500 &&
+        data.blockers is string && data.blockers.size() <= 1500 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isMemberOwnerOfPlan(memberId, ownerEmail) {
+      return isMember() &&
+        isValidId(memberId) &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/members/$(memberId)) &&
+        request.auth.token.email.lower() == get(/databases/$(database)/documents/members/$(memberId)).data.email.lower() &&
+        ownerEmail == request.auth.token.email.lower();
+    }
+
+    // Users collection (PII isolated to owner or Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        (isSignedIn() && request.auth.uid == userId) || isAdmin()
+      );
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isBootstrappedAdmin() && request.auth.uid == userId && incoming().role == 'admin' && incoming().active == true) ||
+          (
+            isVerified() &&
+            request.auth.uid == userId &&
+            request.auth.token.email is string &&
+            incoming().email == request.auth.token.email.lower() &&
+            incoming().role == 'viewer' &&
+            incoming().active == true
+          )
+        );
+
+      allow update: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(userId) &&
+          prefId == 'notifications' &&
+          isAuthorizedUser() &&
+          request.auth.uid == userId;
+
+        allow create, update: if isValidId(userId) &&
+          prefId == 'notifications' &&
+          isAuthorizedUser() &&
+          request.auth.uid == userId &&
+          isValidNotificationPrefs(incoming()) &&
+          incoming().updatedAt == request.time;
+      }
+    }
+
+    // Team Members directory
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isAuthorizedUser();
+      allow list: if isAuthorizedUser();
+
+      allow create: if isValidId(memberId) &&
+        isValidMember(incoming()) &&
+        isAdmin() &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(memberId) &&
+        isValidMember(incoming()) &&
+        isAdmin() &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'email', 'color', 'updatedAt']);
+
+      allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // Projects collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isAuthorizedUser();
+      allow list: if isAuthorizedUser();
+
+      allow create: if isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        (isAdmin() || isMember()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        (isAdmin() || isMember()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'description', 'startDate', 'endDate', 'managerId', 'updatedAt']);
+
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // Tasks collection
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isAuthorizedUser();
+      allow list: if isAuthorizedUser();
+
+      allow create: if isValidId(taskId) &&
+        isValidTask(incoming()) &&
+        (isAdmin() || isMember()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/projects/$(incoming().projectId));
+
+      allow update: if isValidId(taskId) &&
+        isValidTask(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['taskCode', 'dossierCode', 'dossierPath', 'title', 'projectId', 'assigneeId', 'priority', 'status', 'dueDate', 'notes', 'updatedAt'])
+          ) ||
+          (
+            isMember() &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dossierPath', 'updatedAt']) ||
+              (
+                existing().status != 'Hoàn thành' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['taskCode', 'dossierCode', 'dossierPath', 'title', 'projectId', 'assigneeId', 'priority', 'status', 'dueDate', 'notes', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(taskId) && (isAdmin() || isMember());
+    }
+
+    // Admin-managed Master Templates & Admin/Member-managed Project Task Catalog
+    match /taskCatalog/{templateId} {
+      allow get: if isValidId(templateId) && isAuthorizedUser();
+      allow list: if isAuthorizedUser();
+
+      allow create: if isValidId(templateId) &&
+        isValidTaskTemplate(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isMember() && 'projectId' in incoming() && incoming().projectId != '')
+        );
+
+      allow update: if isValidId(templateId) &&
+        isValidTaskTemplate(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['projectId', 'code', 'dossierCode', 'title', 'notes', 'updatedAt']) &&
+        (
+          isAdmin() ||
+          (
+            isMember() &&
+            'projectId' in incoming() &&
+            incoming().projectId != '' &&
+            'projectId' in existing() &&
+            existing().projectId != ''
+          )
+        );
+
+      allow delete: if isValidId(templateId) && (
+        isAdmin() ||
+        (isMember() && 'projectId' in existing() && existing().projectId != '')
+      );
+    }
+
+    // Weekly plans (General editable by Admin; Personal editable by Admin or email-matched Member)
+    match /weeklyPlans/{planId} {
+      allow get: if isValidId(planId) && isAuthorizedUser();
+      allow list: if isAuthorizedUser();
+
+      allow create: if isValidId(planId) &&
+        isValidWeeklyPlan(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().scope == 'general' &&
+            incoming().memberId == '' &&
+            incoming().ownerEmail == '' &&
+            planId == 'general_' + incoming().weekKey &&
+            isAdmin()
+          ) ||
+          (
+            incoming().scope == 'member' &&
+            isValidId(incoming().memberId) &&
+            planId == 'member_' + incoming().memberId + '_' + incoming().weekKey &&
+            exists(/databases/$(database)/documents/members/$(incoming().memberId)) &&
+            (isAdmin() || isMemberOwnerOfPlan(incoming().memberId, incoming().ownerEmail))
+          )
+        );
+
+      allow update: if isValidId(planId) &&
+        isValidWeeklyPlan(incoming()) &&
+        incoming().scope == existing().scope &&
+        incoming().weekKey == existing().weekKey &&
+        incoming().memberId == existing().memberId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerEmail', 'focus', 'goals', 'blockers', 'updatedBy', 'updatedByName', 'updatedAt']) &&
+        (
+          (existing().scope == 'general' && isAdmin()) ||
+          (
+            existing().scope == 'member' &&
+            (isAdmin() || isMemberOwnerOfPlan(existing().memberId, incoming().ownerEmail))
+          )
+        );
+
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    // Connection validation probe
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+  }
+}

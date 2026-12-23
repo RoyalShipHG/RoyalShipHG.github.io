@@ -1,0 +1,6 @@
+{
+  "name": "Nhịp Độ — Quản lý Dự án & Công việc",
+  "description": "Ứng dụng quản lý dự án, tiến độ công việc và khối lượng nhân sự dành cho nhà quản lý.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
