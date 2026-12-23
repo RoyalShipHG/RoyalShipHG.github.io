@@ -2,7 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  CalendarClock,
   CheckCircle2,
+  ClipboardCheck,
+  Clock,
   Copy,
   FileDown,
   FolderKanban,
@@ -11,12 +14,20 @@ import {
   Loader2,
   RotateCcw,
 } from 'lucide-react';
-import { Member, Project, Task, TaskStatus } from '../types';
+import {
+  ActivityNotification,
+  AuthUser,
+  Member,
+  Project,
+  Task,
+  TaskStatus,
+} from '../types';
 import {
   calculateProjectProgress,
   formatDateVN,
   formatMonthVN,
   getCurrentMonthISO,
+  getTodayISO,
   isProjectOverdue,
   isTaskOverdue,
   matchesMonthFilter,
@@ -38,6 +49,8 @@ import {
 } from './StatusControl';
 
 interface DashboardViewProps {
+  currentUser?: AuthUser | null;
+  notifications?: ActivityNotification[];
   projects: Project[];
   members: Member[];
   tasks: Task[];
@@ -53,7 +66,45 @@ interface DashboardViewProps {
   onExportNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
+const DONUT_COLORS: Record<TaskStatus, string> = {
+  'Hoàn thành': '#059669', // emerald-600
+  'Đang thực hiện': '#2563EB', // blue-600
+  'Chờ duyệt': '#D97706', // amber-600
+  'Cần làm': '#94A3B8', // slate-400
+};
+
+const DONUT_ORDER: TaskStatus[] = [
+  'Hoàn thành',
+  'Đang thực hiện',
+  'Chờ duyệt',
+  'Cần làm',
+];
+
+function formatDayMonthBlock(isoDate: string): { day: string; month: string } {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return { day: '--', month: '--' };
+  }
+  const [, mm, dd] = isoDate.split('-');
+  return { day: dd, month: `T${Number(mm)}` };
+}
+
+function formatRelativeTimeVN(iso?: string): string {
+  if (!iso) return '';
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return '';
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 1) return 'Vừa xong';
+  if (diffMin < 60) return `${diffMin} phút trước`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} giờ trước`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} ngày trước`;
+  return formatDateVN(iso.slice(0, 10));
+}
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  currentUser = null,
+  notifications = [],
   projects,
   members,
   tasks,
@@ -69,10 +120,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onExportNotify,
 }) => {
   const currentMonth = getCurrentMonthISO();
+  const todayISO = getTodayISO();
+
   const [filterMonth, setFilterMonth] = useState<string>(currentMonth);
   const [filterProjectId, setFilterProjectId] = useState<string>('all');
   const [filterAssigneeId, setFilterAssigneeId] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [hoveredStatus, setHoveredStatus] = useState<TaskStatus | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
 
@@ -106,44 +160,230 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return map;
   }, [projects]);
 
+  const currentMember = useMemo(() => {
+    if (!currentUser?.email) return undefined;
+    const emailLower = currentUser.email.trim().toLowerCase();
+    return members.find((m) => m.email.trim().toLowerCase() === emailLower);
+  }, [members, currentUser]);
+
   const monthTasks = useMemo(
     () => tasks.filter((t) => matchesMonthFilter(t, filterMonth)),
     [tasks, filterMonth]
   );
 
-  const filteredTasks = useMemo(() => {
+  // Scope tasks for KPIs / Donut / Overview breakdown respecting project & assignee filters
+  const scopedTasks = useMemo(() => {
     return monthTasks.filter((task) => {
       if (filterProjectId !== 'all' && task.projectId !== filterProjectId) return false;
       if (filterAssigneeId !== 'all' && task.assigneeId !== filterAssigneeId) return false;
+      return true;
+    });
+  }, [monthTasks, filterProjectId, filterAssigneeId]);
+
+  const filteredTasks = useMemo(() => {
+    return scopedTasks.filter((task) => {
       if (filterStatus !== 'all' && task.status !== filterStatus) return false;
       return true;
     });
-  }, [monthTasks, filterProjectId, filterAssigneeId, filterStatus]);
+  }, [scopedTasks, filterStatus]);
 
   const kpis = useMemo(() => {
-    const activeTasks = monthTasks.filter((t) => t.status !== 'Hoàn thành');
-    const completedTasks = monthTasks.filter((t) => t.status === 'Hoàn thành');
-    const overdueTasks = monthTasks.filter((t) => isTaskOverdue(t));
-    const inProgressCount = monthTasks.filter(
+    const activeTasks = scopedTasks.filter((t) => t.status !== 'Hoàn thành');
+    const completedTasks = scopedTasks.filter((t) => t.status === 'Hoàn thành');
+    const overdueTasks = scopedTasks.filter((t) => isTaskOverdue(t));
+    const inProgressCount = scopedTasks.filter(
       (t) => t.status === 'Đang thực hiện'
     ).length;
-    const reviewCount = monthTasks.filter((t) => t.status === 'Chờ duyệt').length;
+    const reviewCount = scopedTasks.filter((t) => t.status === 'Chờ duyệt').length;
+    const todoCount = scopedTasks.filter((t) => t.status === 'Cần làm').length;
     const completionRate =
-      monthTasks.length > 0
-        ? Math.round((completedTasks.length / monthTasks.length) * 100)
+      scopedTasks.length > 0
+        ? Math.round((completedTasks.length / scopedTasks.length) * 100)
         : 0;
 
     return {
       totalProjects: projects.length,
-      monthTotal: monthTasks.length,
+      monthTotal: scopedTasks.length,
       activeCount: activeTasks.length,
+      todoCount,
       inProgressCount,
       reviewCount,
       completedCount: completedTasks.length,
       completionRate,
       overdueCount: overdueTasks.length,
     };
-  }, [projects, monthTasks]);
+  }, [projects, scopedTasks]);
+
+  // Donut chart geometry (SVG stroke-dasharray arcs)
+  const donutSegments = useMemo(() => {
+    const radius = 58;
+    const circumference = 2 * Math.PI * radius;
+    const counts: Record<TaskStatus, number> = {
+      'Hoàn thành': kpis.completedCount,
+      'Đang thực hiện': kpis.inProgressCount,
+      'Chờ duyệt': kpis.reviewCount,
+      'Cần làm': kpis.todoCount,
+    };
+    const total = kpis.monthTotal;
+    let offset = 0;
+
+    return DONUT_ORDER.map((status) => {
+      const count = counts[status];
+      const ratio = total > 0 ? count / total : 0;
+      const pct = total > 0 ? Math.round(ratio * 100) : 0;
+      const dashLength = ratio * circumference;
+      const segment = {
+        status,
+        count,
+        pct,
+        color: DONUT_COLORS[status],
+        strokeDasharray: `${dashLength} ${Math.max(0, circumference - dashLength)}`,
+        strokeDashoffset: -offset,
+      };
+      offset += dashLength;
+      return segment;
+    });
+  }, [kpis]);
+
+  // Role & focus breakdown inspired by the reference's role split
+  const roleBreakdown = useMemo(() => {
+    const buildStats = (
+      id: string,
+      label: string,
+      sublabel: string,
+      list: Task[],
+      onClick: () => void
+    ) => {
+      const done = list.filter((t) => t.status === 'Hoàn thành').length;
+      const inProgress = list.filter((t) => t.status === 'Đang thực hiện').length;
+      const review = list.filter((t) => t.status === 'Chờ duyệt').length;
+      const todo = list.filter((t) => t.status === 'Cần làm').length;
+      const overdue = list.filter((t) => isTaskOverdue(t)).length;
+      return {
+        id,
+        label,
+        sublabel,
+        total: list.length,
+        done,
+        inProgress,
+        review,
+        todo,
+        overdue,
+        onClick,
+      };
+    };
+
+    const assignedToMe = currentMember
+      ? scopedTasks.filter((t) => t.assigneeId === currentMember.id)
+      : [];
+    const createdByMe = currentUser
+      ? scopedTasks.filter((t) => t.createdBy === currentUser.id)
+      : [];
+    const pendingReview = scopedTasks.filter((t) => t.status === 'Chờ duyệt');
+    const overdueList = scopedTasks.filter((t) => isTaskOverdue(t));
+
+    return [
+      buildStats(
+        'assigned',
+        'Được giao cho tôi',
+        currentMember
+          ? currentMember.name
+          : 'Chưa gắn email nhân sự tương ứng',
+        assignedToMe,
+        () => {
+          if (currentMember) {
+            onJumpToTasksWithMember(currentMember.id, filterMonth);
+          } else {
+            onOpenTasks('all', filterMonth);
+          }
+        }
+      ),
+      buildStats(
+        'created',
+        'Tôi đã tạo / giao',
+        currentUser?.name || 'Tài khoản hiện tại',
+        createdByMe,
+        () => onOpenTasks('all', filterMonth)
+      ),
+      buildStats(
+        'review',
+        'Cần kiểm tra / duyệt',
+        'Ưu tiên rà soát hồ sơ',
+        pendingReview,
+        () => onOpenTasks('Chờ duyệt', filterMonth)
+      ),
+      buildStats(
+        'overdue',
+        'Đang quá hạn',
+        'Cần đôn đốc hoặc dời hạn',
+        overdueList,
+        () => onOpenTasks('all', filterMonth)
+      ),
+    ];
+  }, [
+    scopedTasks,
+    currentMember,
+    currentUser,
+    filterMonth,
+    onJumpToTasksWithMember,
+    onOpenTasks,
+  ]);
+
+  // Tier 3 — Column 1: Actionable focus tasks (overdue + due today + high priority active)
+  const focusTasks = useMemo(() => {
+    const active = tasks.filter(
+      (t) =>
+        t.status !== 'Hoàn thành' &&
+        (filterProjectId === 'all' || t.projectId === filterProjectId) &&
+        (filterAssigneeId === 'all' || t.assigneeId === filterAssigneeId)
+    );
+    return active
+      .sort((a, b) => {
+        const aOverdue = isTaskOverdue(a) ? 1 : 0;
+        const bOverdue = isTaskOverdue(b) ? 1 : 0;
+        if (aOverdue !== bOverdue) return bOverdue - aOverdue;
+        const aToday = a.dueDate === todayISO ? 1 : 0;
+        const bToday = b.dueDate === todayISO ? 1 : 0;
+        if (aToday !== bToday) return bToday - aToday;
+        const prioRank = { Cao: 3, 'Trung bình': 2, Thấp: 1 };
+        const diffPrio = prioRank[b.priority] - prioRank[a.priority];
+        if (diffPrio !== 0) return diffPrio;
+        return (a.dueDate || '9999-99-99').localeCompare(
+          b.dueDate || '9999-99-99'
+        );
+      })
+      .slice(0, 6);
+  }, [tasks, filterProjectId, filterAssigneeId, todayISO]);
+
+  // Tier 3 — Column 2: Upcoming chronological deadline schedule (with date blocks)
+  const scheduleTasks = useMemo(() => {
+    const active = tasks.filter(
+      (t) =>
+        t.status !== 'Hoàn thành' &&
+        Boolean(t.dueDate) &&
+        (filterProjectId === 'all' || t.projectId === filterProjectId) &&
+        (filterAssigneeId === 'all' || t.assigneeId === filterAssigneeId)
+    );
+    return active
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .slice(0, 6);
+  }, [tasks, filterProjectId, filterAssigneeId]);
+
+  // Tier 3 — Column 3: Pending review queue + recent activity feed
+  const reviewQueue = useMemo(() => {
+    return sortTasksOverdueAndRecency(
+      tasks.filter(
+        (t) =>
+          t.status === 'Chờ duyệt' &&
+          (filterProjectId === 'all' || t.projectId === filterProjectId) &&
+          (filterAssigneeId === 'all' || t.assigneeId === filterAssigneeId)
+      )
+    ).slice(0, 4);
+  }, [tasks, filterProjectId, filterAssigneeId]);
+
+  const recentFeed = useMemo(() => {
+    return notifications.slice(0, 4);
+  }, [notifications]);
 
   const workloadRows = useMemo(() => {
     const baseTasks = monthTasks.filter((t) => {
@@ -247,162 +487,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const periodLabel = formatMonthVN(filterMonth);
+  const activeDonutSegment = hoveredStatus
+    ? donutSegments.find((s) => s.status === hoveredStatus)
+    : undefined;
 
   return (
     <div className="space-y-6">
-      {/* Page Intro */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      {/* Page Intro & Quick Filter Bar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Tổng quan điều hành
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Theo dõi tiến độ dự án, công việc theo tháng và phân bổ khối lượng từng nhân sự.
+            Nắm nhanh chỉ số, tỷ trọng công việc và các đầu việc cần xử lý trong {periodLabel}.
           </p>
         </div>
-        <div className="text-xs text-slate-500 tabular-nums">
-          Kỳ đang xem: <strong className="text-slate-800">{periodLabel}</strong> · Cập nhật{' '}
-          {formatDateVN(new Date().toISOString().slice(0, 10))}
-        </div>
-      </div>
 
-      {/* KPI Strip */}
-      <section
-        aria-label="Chỉ số tổng quan"
-        className="grid grid-cols-1 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white overflow-hidden sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4"
-      >
-        <button
-          type="button"
-          onClick={onOpenProjects}
-          className="group p-5 text-left transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span className="group-hover:text-blue-600 transition-colors">
-              Tổng số dự án
-            </span>
-            <FolderKanban className="h-4 w-4 text-slate-400 group-hover:text-blue-600 transition-colors" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {kpis.totalProjects}
-            </span>
-            <span className="text-xs text-slate-500">dự án</span>
-          </div>
-          <p className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
-            <span>
-              {kpis.monthTotal} việc trong {periodLabel}
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-blue-600 transition-colors" />
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenTasks('all', filterMonth)}
-          className="group p-5 text-left sm:border-t lg:border-t-0 border-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span className="group-hover:text-blue-600 transition-colors">
-              Công việc đang xử lý
-            </span>
-            <Layers className="h-4 w-4 text-blue-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {kpis.activeCount}
-            </span>
-            <span className="text-xs text-slate-500">chưa xong</span>
-          </div>
-          <p className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
-            <span>
-              {kpis.inProgressCount} đang thực hiện · {kpis.reviewCount} chờ duyệt
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-blue-600 transition-colors" />
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenTasks('Hoàn thành', filterMonth)}
-          className="group p-5 text-left sm:border-t lg:border-t-0 border-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span className="group-hover:text-blue-600 transition-colors">
-              Đã hoàn thành
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight text-emerald-700 tabular-nums">
-              {kpis.completedCount}
-            </span>
-            <span className="text-xs font-medium text-emerald-700 tabular-nums">
-              ({kpis.completionRate}%)
-            </span>
-          </div>
-          <p className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
-            <span>Tỉ lệ hoàn thành trong {periodLabel}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-blue-600 transition-colors" />
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenTasks('all', filterMonth)}
-          className="group p-5 text-left sm:border-t lg:border-t-0 border-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span className="group-hover:text-blue-600 transition-colors">
-              Công việc quá hạn
-            </span>
-            <AlertTriangle
-              className={`h-4 w-4 ${
-                kpis.overdueCount > 0 ? 'text-rose-600' : 'text-slate-400'
-              }`}
-            />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span
-              className={`text-3xl font-bold tracking-tight tabular-nums ${
-                kpis.overdueCount > 0 ? 'text-rose-700' : 'text-slate-900'
-              }`}
-            >
-              {kpis.overdueCount}
-            </span>
-            <span className="text-xs text-slate-500">việc</span>
-          </div>
-          <p className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
-            <span>
-              {kpis.overdueCount > 0
-                ? 'Cần ưu tiên xử lý hoặc dời hạn'
-                : 'Đúng tiến độ trong kỳ này'}
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-blue-600 transition-colors" />
-          </p>
-        </button>
-      </section>
-
-      {/* Quick Filter Bar */}
-      <section
-        aria-label="Bộ lọc nhanh"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-xs font-semibold text-slate-600 mr-0.5">
-            Lọc theo tháng &amp; tiêu chí:
-          </span>
-
-          <MonthFilterControl value={filterMonth} onChange={setFilterMonth} />
+        <div className="flex flex-wrap items-center gap-2">
+          <MonthFilterControl
+            value={filterMonth}
+            onChange={setFilterMonth}
+            compact
+          />
 
           <select
             aria-label="Lọc theo dự án"
             value={filterProjectId}
             onChange={(e) => setFilterProjectId(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none"
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
           >
             <option value="all">Tất cả dự án</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
+                {p.code ? `[${p.code}] ` : ''}
                 {p.name}
               </option>
             ))}
@@ -412,7 +530,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             aria-label="Lọc theo người thực hiện"
             value={filterAssigneeId}
             onChange={(e) => setFilterAssigneeId(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none"
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
           >
             <option value="all">Tất cả nhân sự</option>
             {members.map((m) => (
@@ -422,36 +540,659 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ))}
           </select>
 
-          <select
-            aria-label="Lọc theo trạng thái"
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none"
-          >
-            <option value="all">Tất cả trạng thái</option>
-            {TASK_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
-            ))}
-          </select>
-
           {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors whitespace-nowrap"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Đặt lại mặc định</span>
+              <span>Đặt lại</span>
             </button>
           )}
         </div>
+      </div>
 
-        <div className="text-xs text-slate-500 tabular-nums">
-          Hiển thị{' '}
-          <span className="font-semibold text-slate-900">{filteredTasks.length}</span> /{' '}
-          {monthTasks.length} việc ({periodLabel})
+      {/* Tier 1: 4 Semantically Clear KPI Cards */}
+      <section
+        aria-label="Chỉ số tổng quan"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <button
+          type="button"
+          onClick={() => onOpenTasks('all', filterMonth)}
+          className="group rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                Tổng công việc
+              </span>
+              <span className="mt-2 block text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+                {kpis.monthTotal}
+              </span>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+              <FolderKanban className="h-5 w-5" />
+            </span>
+          </div>
+          <p className="mt-3 flex items-center justify-between text-xs text-slate-500 tabular-nums">
+            <span>{kpis.totalProjects} dự án · {periodLabel}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" />
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenTasks('Đang thực hiện', filterMonth)}
+          className="group rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                Đang xử lý
+              </span>
+              <span className="mt-2 block text-3xl font-bold tracking-tight text-blue-700 tabular-nums">
+                {kpis.activeCount}
+              </span>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <Layers className="h-5 w-5" />
+            </span>
+          </div>
+          <p className="mt-3 flex items-center justify-between text-xs text-slate-500 tabular-nums">
+            <span>
+              {kpis.inProgressCount} đang làm · {kpis.reviewCount} chờ duyệt
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" />
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenTasks('Hoàn thành', filterMonth)}
+          className="group rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                Hoàn thành
+              </span>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-3xl font-bold tracking-tight text-emerald-700 tabular-nums">
+                  {kpis.completedCount}
+                </span>
+                <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+                  {kpis.completionRate}%
+                </span>
+              </div>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-5 w-5" />
+            </span>
+          </div>
+          <p className="mt-3 flex items-center justify-between text-xs text-slate-500 tabular-nums">
+            <span>Tỉ lệ hoàn thành trong {periodLabel}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenTasks('all', filterMonth)}
+          className="group rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                Quá hạn
+              </span>
+              <span
+                className={`mt-2 block text-3xl font-bold tracking-tight tabular-nums ${
+                  kpis.overdueCount > 0 ? 'text-rose-700' : 'text-slate-900'
+                }`}
+              >
+                {kpis.overdueCount}
+              </span>
+            </div>
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                kpis.overdueCount > 0
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'bg-slate-100 text-slate-400'
+              }`}
+            >
+              <AlertTriangle className="h-5 w-5" />
+            </span>
+          </div>
+          <p className="mt-3 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              {kpis.overdueCount > 0
+                ? 'Cần ưu tiên xử lý ngay'
+                : 'Đúng tiến độ trong kỳ này'}
+            </span>
+            <ArrowUpRight
+              className={`h-3.5 w-3.5 transition-colors ${
+                kpis.overdueCount > 0
+                  ? 'text-rose-400 group-hover:text-rose-600'
+                  : 'text-slate-400 group-hover:text-slate-700'
+              }`}
+            />
+          </p>
+        </button>
+      </section>
+
+      {/* Tier 2: Donut Status Distribution + Role/Focus Progress Breakdown */}
+      <section
+        aria-label="Biểu đồ phân bổ công việc"
+        className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+      >
+        {/* Left: Interactive Status Donut Chart */}
+        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 flex flex-col">
+          <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Tỷ trọng trạng thái
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Bấm vào trạng thái để lọc nhanh bảng công việc bên dưới
+              </p>
+            </div>
+            {filterStatus !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterStatus('all')}
+                className="text-xs font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
+              >
+                Hiện tất cả
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 flex-1 flex flex-col sm:flex-row items-center gap-6">
+            {/* SVG Donut */}
+            <div className="relative h-40 w-40 shrink-0">
+              <svg
+                viewBox="0 0 148 148"
+                className="h-full w-full -rotate-90"
+                role="img"
+                aria-label="Biểu đồ tròn phân bổ trạng thái công việc"
+              >
+                <circle
+                  cx="74"
+                  cy="74"
+                  r="58"
+                  fill="none"
+                  stroke="#f1f5f9"
+                  strokeWidth="18"
+                />
+                {kpis.monthTotal > 0 &&
+                  donutSegments.map((seg) => {
+                    if (seg.count === 0) return null;
+                    const isActive =
+                      filterStatus === seg.status || hoveredStatus === seg.status;
+                    const isDimmed =
+                      (filterStatus !== 'all' && filterStatus !== seg.status) ||
+                      (hoveredStatus !== null && hoveredStatus !== seg.status);
+                    return (
+                      <circle
+                        key={seg.status}
+                        cx="74"
+                        cy="74"
+                        r="58"
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={isActive ? 21 : 18}
+                        strokeDasharray={seg.strokeDasharray}
+                        strokeDashoffset={seg.strokeDashoffset}
+                        opacity={isDimmed ? 0.35 : 1}
+                        className="cursor-pointer transition-all duration-200"
+                        onMouseEnter={() => setHoveredStatus(seg.status)}
+                        onMouseLeave={() => setHoveredStatus(null)}
+                        onClick={() =>
+                          setFilterStatus((prev) =>
+                            prev === seg.status ? 'all' : seg.status
+                          )
+                        }
+                      />
+                    );
+                  })}
+              </svg>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums leading-none">
+                  {activeDonutSegment ? activeDonutSegment.count : kpis.monthTotal}
+                </span>
+                <span className="mt-1 text-[11px] font-medium text-slate-500">
+                  {activeDonutSegment
+                    ? `${activeDonutSegment.pct}% · ${activeDonutSegment.status}`
+                    : 'Tổng việc'}
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Legend */}
+            <div className="flex-1 w-full space-y-1.5">
+              {donutSegments.map((seg) => {
+                const isSelected = filterStatus === seg.status;
+                return (
+                  <button
+                    key={seg.status}
+                    type="button"
+                    onMouseEnter={() => setHoveredStatus(seg.status)}
+                    onMouseLeave={() => setHoveredStatus(null)}
+                    onClick={() =>
+                      setFilterStatus((prev) =>
+                        prev === seg.status ? 'all' : seg.status
+                      )
+                    }
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                      isSelected
+                        ? 'bg-slate-100 font-semibold text-slate-900'
+                        : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-xs"
+                        style={{ backgroundColor: seg.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{seg.status}</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-500 shrink-0">
+                      <strong className="font-semibold text-slate-900">
+                        {seg.count}
+                      </strong>{' '}
+                      ({seg.pct}%)
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Role & Attention Breakdown (inspired by Được giao / Đã giao / Phối hợp / Theo dõi) */}
+        <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 flex flex-col">
+          <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Góc nhìn công việc ({periodLabel})
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tách nhanh giữa việc được giao, việc tự tạo, việc chờ duyệt và việc quá hạn
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenTasks('all', filterMonth)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
+            >
+              <span>Bảng Kanban</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-4 flex-1 divide-y divide-slate-100">
+            {roleBreakdown.map((item) => {
+              const total = item.total;
+              const isOverdueRow = item.id === 'overdue';
+              const isReviewRow = item.id === 'review';
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  className="group flex w-full flex-col gap-2 py-3.5 first:pt-1 last:pb-1 text-left transition-colors hover:bg-slate-50/70 -mx-2 px-2 rounded-lg"
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+                        {item.label}
+                      </span>
+                      <span className="ml-2 text-xs text-slate-400">
+                        {item.sublabel}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-slate-500 shrink-0">
+                      <strong
+                        className={`text-sm font-bold ${
+                          isOverdueRow && item.total > 0
+                            ? 'text-rose-700'
+                            : isReviewRow && item.total > 0
+                            ? 'text-amber-700'
+                            : 'text-slate-900'
+                        }`}
+                      >
+                        {item.total}
+                      </strong>{' '}
+                      việc
+                      {!isOverdueRow && item.overdue > 0 && (
+                        <span className="ml-1.5 font-semibold text-rose-600">
+                          · {item.overdue} quá hạn
+                        </span>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Clean Horizontal Stacked Bar */}
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    {total > 0 && (
+                      <div className="flex h-full w-full">
+                        {isOverdueRow ? (
+                          <div
+                            className="h-full bg-rose-500"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                kpis.monthTotal > 0
+                                  ? (item.total / kpis.monthTotal) * 100
+                                  : 0
+                              )}%`,
+                            }}
+                          />
+                        ) : isReviewRow ? (
+                          <div
+                            className="h-full bg-amber-500"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                kpis.monthTotal > 0
+                                  ? (item.total / kpis.monthTotal) * 100
+                                  : 0
+                              )}%`,
+                            }}
+                          />
+                        ) : (
+                          <>
+                            {item.done > 0 && (
+                              <div
+                                className="h-full bg-emerald-600"
+                                style={{ width: `${(item.done / total) * 100}%` }}
+                              />
+                            )}
+                            {item.inProgress > 0 && (
+                              <div
+                                className="h-full bg-blue-600"
+                                style={{
+                                  width: `${(item.inProgress / total) * 100}%`,
+                                }}
+                              />
+                            )}
+                            {item.review > 0 && (
+                              <div
+                                className="h-full bg-amber-500"
+                                style={{ width: `${(item.review / total) * 100}%` }}
+                              />
+                            )}
+                            {item.todo > 0 && (
+                              <div
+                                className="h-full bg-slate-400"
+                                style={{ width: `${(item.todo / total) * 100}%` }}
+                              />
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {!isOverdueRow && !isReviewRow && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 tabular-nums">
+                      <span>{item.done} xong</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.inProgress} đang làm</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.review} chờ duyệt</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.todo} cần làm</span>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Tier 3: 3 Actionable Daily Columns (Priority Today / Deadline Schedule / Review & Updates) */}
+      <section
+        aria-label="Hành động trong ngày và cập nhật"
+        className="grid grid-cols-1 gap-5 xl:grid-cols-3"
+      >
+        {/* Column 1: Focus Tasks Today / Overdue */}
+        <div className="rounded-xl border border-slate-200 bg-white flex flex-col">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock className="h-4 w-4 shrink-0 text-blue-600" />
+              <h2 className="truncate text-sm font-semibold text-slate-900">
+                Ưu tiên xử lý ngay
+              </h2>
+            </div>
+            <span className="font-mono text-xs text-slate-400 tabular-nums shrink-0">
+              {focusTasks.length}
+            </span>
+          </div>
+
+          <div className="flex-1 divide-y divide-slate-100">
+            {focusTasks.length === 0 ? (
+              <div className="px-5 py-10 text-center text-xs text-slate-500">
+                Không còn công việc tồn đọng cần xử lý gấp.
+              </div>
+            ) : (
+              focusTasks.map((task) => {
+                const proj = projectMap.get(task.projectId);
+                const assignee = memberMap.get(task.assigneeId);
+                const overdue = isTaskOverdue(task);
+                const isDueToday = task.dueDate === todayISO;
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => onEditTask(task)}
+                    className="group flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                        overdue
+                          ? 'bg-rose-50 text-rose-600'
+                          : isDueToday
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-blue-50 text-blue-600'
+                      }`}
+                    >
+                      {overdue ? (
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 transition-colors">
+                        {task.title}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 tabular-nums">
+                        <span className="truncate max-w-[140px]">
+                          {proj?.code || proj?.name || 'Dự án'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{assignee?.name || 'Chưa giao'}</span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={
+                            overdue
+                              ? 'font-semibold text-rose-700'
+                              : isDueToday
+                              ? 'font-semibold text-amber-700'
+                              : ''
+                          }
+                        >
+                          {isDueToday ? 'Hôm nay' : formatDateVN(task.dueDate)}
+                        </span>
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Column 2: Upcoming Deadline Schedule (Reference-style Date Blocks) */}
+        <div className="rounded-xl border border-slate-200 bg-white flex flex-col">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <CalendarClock className="h-4 w-4 shrink-0 text-slate-500" />
+              <h2 className="truncate text-sm font-semibold text-slate-900">
+                Lịch hạn chót sắp tới
+              </h2>
+            </div>
+            <span className="font-mono text-xs text-slate-400 tabular-nums shrink-0">
+              {scheduleTasks.length}
+            </span>
+          </div>
+
+          <div className="flex-1 divide-y divide-slate-100">
+            {scheduleTasks.length === 0 ? (
+              <div className="px-5 py-10 text-center text-xs text-slate-500">
+                Chưa có công việc nào gắn hạn chót.
+              </div>
+            ) : (
+              scheduleTasks.map((task) => {
+                const proj = projectMap.get(task.projectId);
+                const overdue = isTaskOverdue(task);
+                const isDueToday = task.dueDate === todayISO;
+                const { day, month } = formatDayMonthBlock(task.dueDate);
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => onEditTask(task)}
+                    className="group flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <div
+                      className={`flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-lg font-mono leading-tight tabular-nums ${
+                        overdue
+                          ? 'bg-rose-600 text-white'
+                          : isDueToday
+                          ? 'bg-amber-500 text-white'
+                          : 'bg-blue-600 text-white'
+                      }`}
+                    >
+                      <span className="text-sm font-bold">{day}</span>
+                      <span className="text-[10px] opacity-90">{month}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 transition-colors">
+                        {task.title}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
+                        <span className="truncate max-w-[140px]">
+                          {proj?.code || proj?.name || 'Dự án'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{task.status}</span>
+                        {overdue && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-rose-700">
+                              Quá hạn
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Column 3: Pending Review & Recent Updates */}
+        <div className="rounded-xl border border-slate-200 bg-white flex flex-col">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <ClipboardCheck className="h-4 w-4 shrink-0 text-amber-600" />
+              <h2 className="truncate text-sm font-semibold text-slate-900">
+                Chờ duyệt &amp; Cập nhật mới
+              </h2>
+            </div>
+            <span className="font-mono text-xs text-slate-400 tabular-nums shrink-0">
+              {reviewQueue.length + recentFeed.length}
+            </span>
+          </div>
+
+          <div className="flex-1 divide-y divide-slate-100">
+            {reviewQueue.length === 0 && recentFeed.length === 0 ? (
+              <div className="px-5 py-10 text-center text-xs text-slate-500">
+                Chưa có hồ sơ chờ duyệt hoặc thông báo mới.
+              </div>
+            ) : (
+              <>
+                {reviewQueue.map((task) => {
+                  const proj = projectMap.get(task.projectId);
+                  const missingPath = !task.dossierPath?.trim();
+                  return (
+                    <button
+                      key={`rev-${task.id}`}
+                      type="button"
+                      onClick={() => onEditTask(task)}
+                      className="group flex w-full items-start gap-3 px-5 py-3 text-left transition-colors hover:bg-slate-50"
+                    >
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+                        <FolderOpen className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 transition-colors">
+                          {task.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500 truncate">
+                          Chờ duyệt · {proj?.code || proj?.name || 'Dự án'}
+                          {missingPath && (
+                            <span className="ml-1.5 font-medium text-amber-700">
+                              · Thiếu đường dẫn hồ sơ
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {recentFeed.map((notif) => (
+                  <button
+                    key={`notif-${notif.id}`}
+                    type="button"
+                    onClick={() => {
+                      if (notif.kind === 'project' && notif.projectId) {
+                        onOpenProject(notif.projectId);
+                      } else {
+                        const target = tasks.find((t) => t.id === notif.targetId);
+                        if (target) onEditTask(target);
+                        else onOpenTasks('all', filterMonth);
+                      }
+                    }}
+                    className="group flex w-full items-start gap-3 px-5 py-3 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <Avatar
+                      name={notif.actorName || 'Thành viên'}
+                      color="#475569"
+                      size="xs"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium text-slate-800 group-hover:text-blue-600 transition-colors">
+                        {notif.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500 truncate tabular-nums">
+                        {notif.actorName} · {formatRelativeTimeVN(notif.createdAt)}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
         </div>
       </section>
 
@@ -514,7 +1255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
                     <th className="py-2.5 pl-5 pr-3">Nhân sự</th>
-                    <th className="py-2.5 px-3 w-40">Phân bổ trạng thái</th>
+                    <th className="py-2.5 px-3 w-36">Phân bổ</th>
                     <th className="py-2.5 px-2.5 text-right tabular-nums">Tổng</th>
                     <th className="py-2.5 px-2.5 text-right tabular-nums">Cần làm</th>
                     <th className="py-2.5 px-2.5 text-right tabular-nums">Đang làm</th>
@@ -689,13 +1430,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className="block w-full px-5 py-4 text-left hover:bg-slate-50 transition-colors group"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-2 min-w-0">
-                        {proj.code && (
-                          <span className="mt-0.5 shrink-0 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-700">
-                            {proj.code}
-                          </span>
-                        )}
+                      <div className="min-w-0">
                         <span className="text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+                          {proj.code && (
+                            <span className="mr-1.5 font-mono text-xs font-semibold text-blue-700">
+                              {proj.code}
+                            </span>
+                          )}
                           {proj.name}
                         </span>
                       </div>
@@ -718,7 +1459,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="mt-3 flex items-center gap-3">
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className="h-full rounded-full bg-blue-600 transition-all duration-300"
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            percentage === 100 ? 'bg-emerald-600' : 'bg-blue-600'
+                          }`}
                           style={{ width: `${percentage}%` }}
                         />
                       </div>
@@ -740,22 +1483,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <h2 className="text-base font-semibold text-slate-900">
               Danh sách công việc ({periodLabel})
+              {filterStatus !== 'all' ? ` · ${filterStatus}` : ''}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Ưu tiên hiển thị việc quá hạn, mới tạo và mới cập nhật lên đầu
             </p>
           </div>
-          {filterAssigneeId !== 'all' && (
-            <button
-              type="button"
-              onClick={() =>
-                onJumpToTasksWithMember(filterAssigneeId, filterMonth)
-              }
-              className="text-xs font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap"
+          <div className="flex items-center gap-3">
+            <select
+              aria-label="Lọc theo trạng thái"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none"
             >
-              Mở trong bảng Công việc &rarr;
-            </button>
-          )}
+              <option value="all">Tất cả trạng thái</option>
+              {TASK_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+            {filterAssigneeId !== 'all' && (
+              <button
+                type="button"
+                onClick={() =>
+                  onJumpToTasksWithMember(filterAssigneeId, filterMonth)
+                }
+                className="text-xs font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap"
+              >
+                Mở bảng Công việc &rarr;
+              </button>
+            )}
+          </div>
         </div>
 
         {sortedFilteredTasks.length === 0 ? (
@@ -821,7 +1580,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <td className="py-3 pl-5 pr-3 max-w-[340px]">
                         <div className="flex items-center gap-1.5 font-medium text-slate-900 min-w-0">
                           {task.taskCode && (
-                            <span className="shrink-0 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-700">
+                            <span className="shrink-0 font-mono text-[11px] font-semibold text-blue-700">
                               {task.taskCode}
                             </span>
                           )}
@@ -842,7 +1601,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       >
                         <div className="space-y-1">
                           {task.dossierCode ? (
-                            <span className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                            <span className="font-mono text-xs text-slate-700">
                               {task.dossierCode}
                             </span>
                           ) : (

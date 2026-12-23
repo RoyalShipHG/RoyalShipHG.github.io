@@ -1462,6 +1462,8 @@ export default function App() {
 
             {activeSection === 'overview' && (
               <DashboardView
+                currentUser={currentUser}
+                notifications={activityNotifications}
                 projects={sortedProjects}
                 members={members}
                 tasks={sortedTasks}

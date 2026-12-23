@@ -19,6 +19,7 @@ import { AuthUser, NavSection, Project, Task, UserRole } from '../types';
 import {
   calculateProjectProgress,
   isProjectOverdue,
+  isTaskOverdue,
   sortProjectsOverdueAndRecency,
 } from '../utils/formatters';
 import { Avatar } from './Avatar';
@@ -64,6 +65,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isAdmin = currentUser.role === 'admin';
 
   const canEditWork = isAdmin || currentUser.role === 'member';
+  const attentionTaskCount = tasks.filter(
+    (t) => t.status === 'Chờ duyệt' || isTaskOverdue(t)
+  ).length;
+  const hasOverdueTasks = tasks.some((t) => isTaskOverdue(t));
 
   const navItems: {
     id: NavSection;
@@ -156,6 +161,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 />
                 <span>{item.label}</span>
+                {item.id === 'tasks' && attentionTaskCount > 0 && (
+                  <span
+                    className={`ml-auto font-mono text-[11px] font-semibold tabular-nums ${
+                      hasOverdueTasks ? 'text-rose-600' : 'text-amber-600'
+                    }`}
+                    title={`${attentionTaskCount} việc chờ duyệt hoặc quá hạn`}
+                  >
+                    {attentionTaskCount}
+                  </span>
+                )}
               </button>
             );
           })}
