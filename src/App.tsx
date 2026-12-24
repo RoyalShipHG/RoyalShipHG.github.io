@@ -9,7 +9,6 @@ import {
   type User,
 } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
-import { SAMPLE_DATA } from './sampleData';
 import { auth, withSecondaryAuth } from './firebase';
 import {
   applyMasterTemplatesToProject,
@@ -1336,37 +1335,6 @@ export default function App() {
     }
   };
 
-  const handleRequestResetSample = () => {
-    if (!isAdmin) return;
-    setConfirmState({
-      open: true,
-      title: 'Khôi phục dữ liệu mẫu ban đầu?',
-      description:
-        'Thao tác này sẽ thay thế toàn bộ dự án, công việc và nhân sự hiện tại trên hệ thống bằng bộ dữ liệu mẫu thiết kế tàu thủy của Công ty Hoàng Gia.',
-      confirmLabel: 'Khôi phục dữ liệu mẫu',
-      tone: 'primary',
-      onConfirm: async () => {
-        try {
-          await writeWorkspaceToFirestore(
-            currentUser.id,
-            SAMPLE_DATA,
-            true,
-            currentUser.name
-          );
-          setSelectedProjectId(null);
-          setConfirmState((s) => ({ ...s, open: false }));
-          showToast('Đã khôi phục dữ liệu mẫu cho toàn hệ thống.');
-        } catch (err) {
-          setConfirmState((s) => ({ ...s, open: false }));
-          showToast(
-            extractErrorMessage(err, 'Không thể khôi phục dữ liệu mẫu.'),
-            'error'
-          );
-        }
-      },
-    });
-  };
-
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       <Sidebar
@@ -1380,7 +1348,6 @@ export default function App() {
         onNavigate={handleNavigate}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
-        onRequestReset={handleRequestResetSample}
         onOpenChangePassword={() => setChangePasswordOpen(true)}
         onLogout={handleSignOut}
       />

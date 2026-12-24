@@ -9,7 +9,6 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
-  RotateCcw,
   ShieldCheck,
   Upload,
   Users,
@@ -35,7 +34,6 @@ interface SidebarProps {
   onNavigate: (section: NavSection, projectId?: string | null) => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
-  onRequestReset: () => void;
   onOpenChangePassword: () => void;
   onLogout: () => void;
 }
@@ -57,7 +55,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigate,
   onExportJson,
   onImportJson,
-  onRequestReset,
   onOpenChangePassword,
   onLogout,
 }) => {
@@ -264,17 +261,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </>
           )}
         </div>
-
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={onRequestReset}
-            className="flex w-full items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-            <span>Khôi phục dữ liệu mẫu</span>
-          </button>
-        )}
 
         {/* Signed-in User Box */}
         <div className="pt-2.5 border-t border-slate-200 space-y-2">
