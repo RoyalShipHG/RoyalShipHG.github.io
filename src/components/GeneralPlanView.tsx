@@ -427,6 +427,8 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
           onSelectDayFilter={setDayFilter}
         />
         <ProjectWeekLoadBars
+          weekKey={weekKey}
+          includeOverdueCarried={includeOverdueCarried}
           projects={projects}
           weekTasks={weekTasks}
           selectedProjectId={projectFilter}

@@ -480,6 +480,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const periodLabel = formatMonthVN(filterMonth);
+  const selectedProject =
+    filterProjectId !== 'all' ? projectMap.get(filterProjectId) : undefined;
+  const selectedAssignee =
+    filterAssigneeId !== 'all' ? memberMap.get(filterAssigneeId) : undefined;
+  const scopeLabel = [
+    periodLabel,
+    selectedProject
+      ? selectedProject.code || selectedProject.name
+      : undefined,
+    selectedAssignee?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const activeDonutSegment = hoveredStatus
     ? donutSegments.find((s) => s.status === hoveredStatus)
     : undefined;
@@ -697,7 +710,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Tỷ trọng trạng thái
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Bấm vào trạng thái để lọc nhanh bảng công việc bên dưới
+                {scopeLabel} · bấm vào trạng thái để lọc nhanh bảng bên dưới
               </p>
             </div>
             {filterStatus !== 'all' && (
@@ -819,10 +832,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-100">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Góc nhìn công việc ({periodLabel})
+                Góc nhìn công việc
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Tách nhanh giữa việc được giao, việc tự tạo, việc chờ duyệt và việc quá hạn
+                {scopeLabel} · tách việc được giao, tự tạo, chờ duyệt và quá hạn
               </p>
             </div>
             <button
@@ -1203,7 +1216,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Công việc theo nhân sự ({periodLabel})
+                Công việc theo nhân sự ({periodLabel}
+                {selectedProject
+                  ? ` · ${selectedProject.code || selectedProject.name}`
+                  : ''}
+                )
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Bấm vào nhân sự để xem việc trong kỳ hoặc xuất kế hoạch cá nhân ra PDF

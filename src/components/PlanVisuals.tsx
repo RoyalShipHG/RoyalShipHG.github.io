@@ -5,6 +5,8 @@ import {
   calculateProjectProgress,
   formatDateVN,
   formatShortDateVN,
+  formatWeekLabelVN,
+  formatWeekRangeVN,
   getTodayISO,
   getWeekDateRange,
   isProjectOverdue,
@@ -127,8 +129,9 @@ export const WeeklyDayLoadChart: React.FC<WeeklyDayLoadChartProps> = ({
           <h3 className="text-sm font-semibold text-slate-900">
             Phân bổ hạn chót theo ngày (T2 → CN)
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Bấm vào một ngày để lọc nhanh các việc đến hạn ngày đó
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {formatWeekLabelVN(weekKey)} ({formatWeekRangeVN(weekKey)})
+            {includeOverdueCarried ? ' · gồm tồn cũ' : ''} · bấm ngày để lọc
           </p>
         </div>
         {selectedDayFilter && (
@@ -269,6 +272,8 @@ export const WeeklyDayLoadChart: React.FC<WeeklyDayLoadChartProps> = ({
 /* -------------------------------------------------------------------------- */
 
 interface ProjectWeekLoadBarsProps {
+  weekKey: string;
+  includeOverdueCarried?: boolean;
   projects: Project[];
   weekTasks: Task[];
   selectedProjectId: string;
@@ -276,6 +281,8 @@ interface ProjectWeekLoadBarsProps {
 }
 
 export const ProjectWeekLoadBars: React.FC<ProjectWeekLoadBarsProps> = ({
+  weekKey,
+  includeOverdueCarried = false,
   projects,
   weekTasks,
   selectedProjectId,
@@ -309,8 +316,9 @@ export const ProjectWeekLoadBars: React.FC<ProjectWeekLoadBarsProps> = ({
           <h3 className="text-sm font-semibold text-slate-900">
             Khối lượng tuần theo dự án
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Bấm vào dự án để lọc danh sách công việc bên dưới
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {formatWeekLabelVN(weekKey)} ({formatWeekRangeVN(weekKey)})
+            {includeOverdueCarried ? ' · gồm tồn cũ' : ''} · bấm dự án để lọc
           </p>
         </div>
         {selectedProjectId !== 'all' && (
@@ -577,8 +585,8 @@ export const WeeklyGanttChart: React.FC<WeeklyGanttChartProps> = ({
               {formatDateVN(windowEnd)})
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Quan sát các mốc dự án và đầu việc nối tiếp nhau theo dòng thời gian
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {mode === 'projects' ? 'Theo dự án' : 'Theo công việc'} · Tuần đang chọn: {formatWeekLabelVN(baseWeekKey)} ({formatWeekRangeVN(baseWeekKey)}) · Hôm nay: {formatDateVN(todayISO)}
           </p>
         </div>
 
@@ -925,6 +933,7 @@ export interface MemberPlanRowSummary {
 }
 
 interface MemberWorkloadComparisonProps {
+  weekKey: string;
   rows: MemberPlanRowSummary[];
   updatedCount: number;
   totalMembers: number;
@@ -935,6 +944,7 @@ interface MemberWorkloadComparisonProps {
 export const MemberWorkloadComparison: React.FC<
   MemberWorkloadComparisonProps
 > = ({
+  weekKey,
   rows,
   updatedCount,
   totalMembers,
@@ -944,6 +954,7 @@ export const MemberWorkloadComparison: React.FC<
   const maxLoad = Math.max(1, ...rows.map((r) => r.total));
   const submitPct =
     totalMembers > 0 ? Math.round((updatedCount / totalMembers) * 100) : 0;
+  const weekPeriodText = `${formatWeekLabelVN(weekKey)} (${formatWeekRangeVN(weekKey)})`;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -953,8 +964,8 @@ export const MemberWorkloadComparison: React.FC<
           <h3 className="text-sm font-semibold text-slate-900">
             Tiến độ nộp kế hoạch tuần
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Số thành viên đã cập nhật trọng tâm / mục tiêu tuần
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {weekPeriodText} · {totalMembers} nhân sự
           </p>
 
           <div className="mt-5 flex items-baseline gap-2">
@@ -1004,8 +1015,8 @@ export const MemberWorkloadComparison: React.FC<
             <h3 className="text-sm font-semibold text-slate-900">
               So sánh tải công việc trong tuần
             </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Dễ nhận diện người đang quá tải hoặc còn trống lịch · bấm tên để mở chi tiết
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {weekPeriodText} · bấm tên nhân sự để mở chi tiết
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
@@ -1125,12 +1136,14 @@ export const MemberWorkloadComparison: React.FC<
 
 interface MemberWeekMiniStripProps {
   weekKey: string;
+  memberName?: string;
   tasks: Task[];
   onEditTask: (task: Task) => void;
 }
 
 export const MemberWeekMiniStrip: React.FC<MemberWeekMiniStripProps> = ({
   weekKey,
+  memberName,
   tasks,
   onEditTask,
 }) => {
@@ -1157,9 +1170,9 @@ export const MemberWeekMiniStrip: React.FC<MemberWeekMiniStripProps> = ({
 
   return (
     <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/40">
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <span className="text-xs font-semibold text-slate-700">
-          Lịch hạn chót trong tuần (T2 → CN)
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <span className="text-xs font-semibold text-slate-700 tabular-nums">
+          Lịch hạn chót{memberName ? ` — ${memberName}` : ''} · {formatWeekLabelVN(weekKey)} ({formatWeekRangeVN(weekKey)})
         </span>
         {carried.length > 0 && (
           <span className="text-xs font-medium text-rose-700 tabular-nums">

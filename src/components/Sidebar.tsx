@@ -115,9 +115,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
           className="flex items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white">
-            HG
-          </span>
+          <img
+            src="/assets/aistudio/image_65c3a754.png"
+            alt="Logo Công ty Hoàng Gia — Royal Design"
+            className="h-9 w-auto object-contain shrink-0"
+          />
           <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
             Hoàng Gia
           </span>

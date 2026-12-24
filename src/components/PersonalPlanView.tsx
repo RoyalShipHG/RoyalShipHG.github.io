@@ -391,6 +391,7 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
       {/* Submission Progress & Workload Comparison */}
       {members.length > 0 && (
         <MemberWorkloadComparison
+          weekKey={weekKey}
           rows={allMemberRows}
           updatedCount={updatedCount}
           totalMembers={members.length}
@@ -725,6 +726,7 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
           {/* Mini T2 → CN Deadline Strip */}
           <MemberWeekMiniStrip
             weekKey={weekKey}
+            memberName={selectedMember.name}
             tasks={selectedMemberTasks}
             onEditTask={onEditTask}
           />

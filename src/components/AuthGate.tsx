@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
-  Anchor,
   ArrowLeft,
   CheckCircle2,
   Eye,
@@ -176,9 +175,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       <div className="mx-auto w-full max-w-md">
         {/* Brand Header */}
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <Anchor className="h-5 w-5" />
-          </div>
+          <img
+            src="/assets/aistudio/image_65c3a754.png"
+            alt="Logo Công ty Hoàng Gia — Royal Design"
+            className="mx-auto mb-3 h-20 w-auto object-contain"
+          />
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Công ty Hoàng Gia
           </h1>

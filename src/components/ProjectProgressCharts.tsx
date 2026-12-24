@@ -251,8 +251,8 @@ export const ProjectProgressCharts: React.FC<ProjectProgressChartsProps> = ({
             <h2 className="text-base font-semibold text-slate-900">
               Sức khỏe danh mục dự án
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Bấm vào từng nhóm để lọc biểu đồ tiến độ bên cạnh
+            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              Toàn bộ {projects.length} dự án · Tính đến {formatDateVN(todayISO)} · bấm để lọc
             </p>
           </div>
           {healthFilter !== 'all' && (
@@ -376,8 +376,8 @@ export const ProjectProgressCharts: React.FC<ProjectProgressChartsProps> = ({
             <h2 className="text-base font-semibold text-slate-900">
               Tổng hợp tiến độ dự án (%)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              So sánh tỉ lệ hoàn thành thực tế với trung bình danh mục ({avgProgress}%) và thời gian đã qua
+            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              Tính đến {formatDateVN(todayISO)} · Trung bình {avgProgress}% · so với thời gian đã qua
             </p>
           </div>
 

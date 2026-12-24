@@ -20,6 +20,39 @@ interface CachedFonts {
 }
 
 let cachedFonts: CachedFonts | null = null;
+let cachedLogoDataUrl: string | null | undefined = undefined;
+
+async function loadCompanyLogoDataUrl(): Promise<string | null> {
+  if (cachedLogoDataUrl !== undefined) return cachedLogoDataUrl;
+  try {
+    const baseRaw = import.meta.env.BASE_URL || '/';
+    const base = baseRaw.endsWith('/') ? baseRaw : `${baseRaw}/`;
+    const res = await fetch(`${base}assets/aistudio/image_65c3a754.png`);
+    if (!res.ok) {
+      cachedLogoDataUrl = null;
+      return null;
+    }
+    const buf = await res.arrayBuffer();
+    cachedLogoDataUrl = `data:image/png;base64,${arrayBufferToBase64(buf)}`;
+    return cachedLogoDataUrl;
+  } catch {
+    cachedLogoDataUrl = null;
+    return null;
+  }
+}
+
+function drawPdfBrandLogo(
+  doc: jsPDF,
+  margin: number,
+  logoDataUrl: string | null
+): number {
+  if (!logoDataUrl) return margin;
+  // Original asset dimensions: 552 x 357 (ratio ~1.546)
+  const logoH = 13.5;
+  const logoW = logoH * (552 / 357);
+  doc.addImage(logoDataUrl, 'PNG', margin, 18, logoW, logoH);
+  return margin + logoW + 4;
+}
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -96,7 +129,8 @@ function renderMemberSectionToPdf(
   member: Member,
   memberTasks: Task[],
   projectMap: Map<string, Project>,
-  monthFilter: string
+  monthFilter: string,
+  logoDataUrl: string | null
 ) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -108,10 +142,12 @@ function renderMemberSectionToPdf(
   doc.setFillColor(30, 64, 175); // blue-800
   doc.rect(margin, 14, contentWidth, 1.5, 'F');
 
+  const headerTextX = drawPdfBrandLogo(doc, margin, logoDataUrl);
+
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(30, 64, 175);
-  doc.text('CÔNG TY HOÀNG GIA — THIẾT KẾ TÀU THỦY', margin, 22);
+  doc.text('CÔNG TY HOÀNG GIA — THIẾT KẾ TÀU THỦY', headerTextX, 22);
 
   doc.setFont('DejaVuSans', 'normal');
   doc.setFontSize(8.5);
@@ -121,7 +157,7 @@ function renderMemberSectionToPdf(
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(16);
   doc.setTextColor(15, 23, 42);
-  doc.text('KẾ HOẠCH CÔNG VIỆC NHÂN SỰ', margin, 31);
+  doc.text('KẾ HOẠCH CÔNG VIỆC NHÂN SỰ', headerTextX, 30.5);
 
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(10);
@@ -376,7 +412,10 @@ export async function exportMemberPlanPdf(params: {
   monthFilter: string;
 }): Promise<string> {
   const { member, tasks, projects, monthFilter } = params;
-  const fonts = await loadDejaVuFonts();
+  const [fonts, logoDataUrl] = await Promise.all([
+    loadDejaVuFonts(),
+    loadCompanyLogoDataUrl(),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   registerVietnameseFont(doc, fonts);
 
@@ -387,7 +426,7 @@ export async function exportMemberPlanPdf(params: {
     (t) => t.assigneeId === member.id && matchesMonthFilter(t, monthFilter)
   );
 
-  renderMemberSectionToPdf(doc, member, memberTasks, projectMap, monthFilter);
+  renderMemberSectionToPdf(doc, member, memberTasks, projectMap, monthFilter, logoDataUrl);
   addPageNumbers(doc);
 
   const periodSlug = monthFilter === 'all' ? 'tat-ca-thang' : monthFilter;
@@ -407,7 +446,10 @@ export async function exportAllMembersPlansPdf(params: {
     throw new Error('Không có nhân sự nào để xuất kế hoạch PDF.');
   }
 
-  const fonts = await loadDejaVuFonts();
+  const [fonts, logoDataUrl] = await Promise.all([
+    loadDejaVuFonts(),
+    loadCompanyLogoDataUrl(),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   registerVietnameseFont(doc, fonts);
 
@@ -421,7 +463,7 @@ export async function exportAllMembersPlansPdf(params: {
     const memberTasks = tasks.filter(
       (t) => t.assigneeId === member.id && matchesMonthFilter(t, monthFilter)
     );
-    renderMemberSectionToPdf(doc, member, memberTasks, projectMap, monthFilter);
+    renderMemberSectionToPdf(doc, member, memberTasks, projectMap, monthFilter, logoDataUrl);
   });
 
   addPageNumbers(doc);
@@ -546,7 +588,8 @@ function renderMemberWeeklySectionToPdf(
   memberTasks: Task[],
   projectMap: Map<string, Project>,
   weekKey: string,
-  plan?: WeeklyPlan
+  plan: WeeklyPlan | undefined,
+  logoDataUrl: string | null
 ) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -557,10 +600,12 @@ function renderMemberWeeklySectionToPdf(
   doc.setFillColor(30, 64, 175);
   doc.rect(margin, 14, contentWidth, 1.5, 'F');
 
+  const headerTextX = drawPdfBrandLogo(doc, margin, logoDataUrl);
+
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(30, 64, 175);
-  doc.text('CÔNG TY HOÀNG GIA — THIẾT KẾ TÀU THỦY', margin, 22);
+  doc.text('CÔNG TY HOÀNG GIA — THIẾT KẾ TÀU THỦY', headerTextX, 22);
 
   doc.setFont('DejaVuSans', 'normal');
   doc.setFontSize(8.2);
@@ -570,7 +615,7 @@ function renderMemberWeeklySectionToPdf(
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(15.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('KẾ HOẠCH CÁ NHÂN THEO TUẦN', margin, 30.5);
+  doc.text('KẾ HOẠCH CÁ NHÂN THEO TUẦN', headerTextX, 30.5);
 
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(9.5);
@@ -734,7 +779,10 @@ export async function exportGeneralWeeklyPlanPdf(params: {
   members: Member[];
 }): Promise<string> {
   const { weekKey, includeOverdueCarried, plan, tasks, projects, members } = params;
-  const fonts = await loadDejaVuFonts();
+  const [fonts, logoDataUrl] = await Promise.all([
+    loadDejaVuFonts(),
+    loadCompanyLogoDataUrl(),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   registerVietnameseFont(doc, fonts);
 
@@ -756,10 +804,12 @@ export async function exportGeneralWeeklyPlanPdf(params: {
   doc.setFillColor(30, 64, 175);
   doc.rect(margin, 14, contentWidth, 1.5, 'F');
 
+  const headerTextX = drawPdfBrandLogo(doc, margin, logoDataUrl);
+
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(30, 64, 175);
-  doc.text('CÔNG TY HOÀNG GIA — THIẾT KẾ TÀU THỦY', margin, 22);
+  doc.text('CÔNG TY HOÀNG GIA — THIẾT KẾ TÀU THỦY', headerTextX, 22);
 
   doc.setFont('DejaVuSans', 'normal');
   doc.setFontSize(8.2);
@@ -769,7 +819,7 @@ export async function exportGeneralWeeklyPlanPdf(params: {
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(16);
   doc.setTextColor(15, 23, 42);
-  doc.text('KẾ HOẠCH CHUNG TOÀN CÔNG TY', margin, 31);
+  doc.text('KẾ HOẠCH CHUNG TOÀN CÔNG TY', headerTextX, 30.5);
 
   doc.setFont('DejaVuSans', 'bold');
   doc.setFontSize(9.8);
@@ -916,7 +966,10 @@ export async function exportMemberWeeklyPlanPdf(params: {
   projects: Project[];
 }): Promise<string> {
   const { member, weekKey, includeOverdueCarried, plan, tasks, projects } = params;
-  const fonts = await loadDejaVuFonts();
+  const [fonts, logoDataUrl] = await Promise.all([
+    loadDejaVuFonts(),
+    loadCompanyLogoDataUrl(),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   registerVietnameseFont(doc, fonts);
 
@@ -929,7 +982,7 @@ export async function exportMemberWeeklyPlanPdf(params: {
       matchesWeekFilter(t, weekKey, includeOverdueCarried)
   );
 
-  renderMemberWeeklySectionToPdf(doc, member, memberTasks, projectMap, weekKey, plan);
+  renderMemberWeeklySectionToPdf(doc, member, memberTasks, projectMap, weekKey, plan, logoDataUrl);
   addPageNumbers(doc);
 
   const fileName = `Ke-hoach-tuan_${slugifyFilename(member.name)}_${weekKey}.pdf`;
@@ -951,7 +1004,10 @@ export async function exportAllMembersWeeklyPlansPdf(params: {
     throw new Error('Không có nhân sự nào để xuất kế hoạch PDF.');
   }
 
-  const fonts = await loadDejaVuFonts();
+  const [fonts, logoDataUrl] = await Promise.all([
+    loadDejaVuFonts(),
+    loadCompanyLogoDataUrl(),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   registerVietnameseFont(doc, fonts);
 
@@ -971,7 +1027,8 @@ export async function exportAllMembersWeeklyPlansPdf(params: {
       memberTasks,
       projectMap,
       weekKey,
-      plansByMemberId.get(member.id)
+      plansByMemberId.get(member.id),
+      logoDataUrl
     );
   });
 
