@@ -145,7 +145,7 @@ export const WeeklyDayLoadChart: React.FC<WeeklyDayLoadChartProps> = ({
         )}
       </div>
 
-      <div className="mt-4 flex items-end justify-between gap-2 h-36">
+      <div className="mt-4 flex items-end justify-between gap-1 sm:gap-2 h-36">
         {columns.map((col) => {
           const isSelected = selectedDayFilter === col.key;
           const heightPct = col.total > 0 ? Math.max(14, (col.total / maxCount) * 100) : 0;
@@ -674,6 +674,11 @@ export const WeeklyGanttChart: React.FC<WeeklyGanttChartProps> = ({
         </div>
       </div>
 
+      {/* Mobile Scroll Hint */}
+      <div className="px-4 py-1.5 bg-slate-50 border-b border-slate-100 text-[11px] text-slate-500 md:hidden">
+        Vuốt ngang bên dưới để xem tiến độ các tuần →
+      </div>
+
       {/* Scrollable Timeline Canvas */}
       <div className="overflow-x-auto">
         <div className="min-w-[780px]">
@@ -1060,7 +1065,7 @@ export const MemberWorkloadComparison: React.FC<
                       : 'hover:bg-slate-50'
                   }`}
                 >
-                  <div className="flex w-36 sm:w-44 shrink-0 items-center gap-2 min-w-0">
+                  <div className="flex w-28 sm:w-44 shrink-0 items-center gap-2 min-w-0">
                     <Avatar
                       name={row.member.name}
                       color={row.member.color}
@@ -1109,7 +1114,7 @@ export const MemberWorkloadComparison: React.FC<
                     )}
                   </div>
 
-                  <span className="w-24 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-600">
+                  <span className="w-16 sm:w-24 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-600">
                     <strong className="font-semibold text-slate-900">
                       {row.total}
                     </strong>{' '}
@@ -1181,11 +1186,11 @@ export const MemberWeekMiniStrip: React.FC<MemberWeekMiniStripProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+      <div className="flex overflow-x-auto gap-2 pb-1.5 snap-x snap-mandatory sm:grid sm:grid-cols-4 lg:grid-cols-7 sm:overflow-visible sm:pb-0">
         {days.map((day) => (
           <div
             key={day.dateISO}
-            className={`rounded-lg border p-2 min-h-[76px] ${
+            className={`min-w-[140px] shrink-0 snap-start sm:min-w-0 sm:shrink rounded-lg border p-2 min-h-[76px] ${
               day.isToday
                 ? 'border-blue-300 bg-blue-50/50'
                 : 'border-slate-200 bg-white'

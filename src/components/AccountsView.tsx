@@ -231,129 +231,227 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             Chưa có tài khoản người dùng nào.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-3 pl-5 pr-3">Tài khoản</th>
-                  <th className="py-3 px-3">Email đăng nhập</th>
-                  <th className="py-3 px-3">Phân quyền</th>
-                  <th className="py-3 px-3">Trạng thái</th>
-                  <th className="py-3 px-3 text-right tabular-nums">Ngày tạo</th>
-                  <th className="py-3 pl-3 pr-5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {users.map((u) => {
-                  const isSelf = u.id === currentUser.id;
-                  return (
-                    <tr key={u.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3.5 pl-5 pr-3">
-                        <div className="flex items-center gap-2.5 whitespace-nowrap">
-                          <Avatar
-                            name={u.name}
-                            color={u.role === 'admin' ? '#1E40AF' : '#334155'}
-                            size="sm"
-                          />
-                          <span className="font-semibold text-slate-900">
-                            {u.name}
-                          </span>
-                          {isSelf && (
-                            <span className="text-xs font-medium text-blue-600">
-                              (Bạn)
+          <>
+            {/* Mobile Account Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {users.map((u) => {
+                const isSelf = u.id === currentUser.id;
+                return (
+                  <div key={`mob-acc-${u.id}`} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar
+                          name={u.name}
+                          color={u.role === 'admin' ? '#1E40AF' : '#334155'}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-slate-900">
+                              {u.name}
                             </span>
-                          )}
+                            {isSelf && (
+                              <span className="text-xs font-medium text-blue-600 shrink-0">
+                                (Bạn)
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-xs text-slate-500">
+                            {u.email}
+                          </div>
                         </div>
-                      </td>
+                      </div>
 
-                      <td className="py-3.5 px-3 text-xs text-slate-600 whitespace-nowrap">
-                        {u.email}
-                      </td>
+                      <span
+                        className={`text-xs font-semibold shrink-0 ${
+                          u.active ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {u.active ? 'Hoạt động' : 'Tạm khóa'}
+                      </span>
+                    </div>
 
-                      <td className="py-3.5 px-3 text-xs font-medium text-slate-700 whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                      <span className="font-medium text-slate-700 truncate">
                         {ROLE_LABELS[u.role]}
-                      </td>
-
-                      <td className="py-3.5 px-3 text-xs whitespace-nowrap">
-                        {u.active ? (
-                          <span className="font-medium text-emerald-700">
-                            Đang hoạt động
-                          </span>
-                        ) : (
-                          <span className="font-medium text-rose-700">
-                            Đã tạm khóa
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-3 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
                         {formatDateVN(u.createdAt.slice(0, 10))}
-                      </td>
+                      </span>
+                    </div>
 
-                      <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(u)}
+                        className="flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 active:bg-slate-50"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Sửa / Mật khẩu</span>
+                      </button>
+                      {!isSelf && (
+                        <>
                           <button
                             type="button"
-                            onClick={() => openEditModal(u)}
-                            className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                            title="Sửa quyền hoặc gửi email đặt lại mật khẩu"
+                            onClick={() =>
+                              onUpdateUser(u.id, {
+                                name: u.name,
+                                role: u.role,
+                                active: !u.active,
+                              })
+                            }
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 active:bg-slate-50"
+                            aria-label={
+                              u.active ? `Khóa ${u.name}` : `Mở khóa ${u.name}`
+                            }
                           >
-                            <KeyRound className="h-3.5 w-3.5 text-slate-500" />
-                            <span>Sửa / Mật khẩu</span>
+                            {u.active ? (
+                              <Lock className="h-4 w-4" />
+                            ) : (
+                              <Unlock className="h-4 w-4 text-emerald-600" />
+                            )}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteUser(u)}
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 active:bg-rose-50 active:text-rose-700"
+                            aria-label={`Xóa tài khoản ${u.name}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-                          {!isSelf && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onUpdateUser(u.id, {
-                                    name: u.name,
-                                    role: u.role,
-                                    active: !u.active,
-                                  })
-                                }
-                                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                                title={
-                                  u.active
-                                    ? 'Tạm khóa tài khoản'
-                                    : 'Mở khóa tài khoản'
-                                }
-                                aria-label={
-                                  u.active ? `Khóa ${u.name}` : `Mở khóa ${u.name}`
-                                }
-                              >
-                                {u.active ? (
-                                  <Lock className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Unlock className="h-3.5 w-3.5 text-emerald-600" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onDeleteUser(u)}
-                                className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
-                                title="Xóa tài khoản"
-                                aria-label={`Xóa tài khoản ${u.name}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </>
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-3 pl-5 pr-3">Tài khoản</th>
+                    <th className="py-3 px-3">Email đăng nhập</th>
+                    <th className="py-3 px-3">Phân quyền</th>
+                    <th className="py-3 px-3">Trạng thái</th>
+                    <th className="py-3 px-3 text-right tabular-nums">Ngày tạo</th>
+                    <th className="py-3 pl-3 pr-5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {users.map((u) => {
+                    const isSelf = u.id === currentUser.id;
+                    return (
+                      <tr key={u.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-3.5 pl-5 pr-3">
+                          <div className="flex items-center gap-2.5 whitespace-nowrap">
+                            <Avatar
+                              name={u.name}
+                              color={u.role === 'admin' ? '#1E40AF' : '#334155'}
+                              size="sm"
+                            />
+                            <span className="font-semibold text-slate-900">
+                              {u.name}
+                            </span>
+                            {isSelf && (
+                              <span className="text-xs font-medium text-blue-600">
+                                (Bạn)
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 text-xs text-slate-600 whitespace-nowrap">
+                          {u.email}
+                        </td>
+
+                        <td className="py-3.5 px-3 text-xs font-medium text-slate-700 whitespace-nowrap">
+                          {ROLE_LABELS[u.role]}
+                        </td>
+
+                        <td className="py-3.5 px-3 text-xs whitespace-nowrap">
+                          {u.active ? (
+                            <span className="font-medium text-emerald-700">
+                              Đang hoạt động
+                            </span>
+                          ) : (
+                            <span className="font-medium text-rose-700">
+                              Đã tạm khóa
+                            </span>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                          {formatDateVN(u.createdAt.slice(0, 10))}
+                        </td>
+
+                        <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(u)}
+                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              title="Sửa quyền hoặc gửi email đặt lại mật khẩu"
+                            >
+                              <KeyRound className="h-3.5 w-3.5 text-slate-500" />
+                              <span>Sửa / Mật khẩu</span>
+                            </button>
+
+                            {!isSelf && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateUser(u.id, {
+                                      name: u.name,
+                                      role: u.role,
+                                      active: !u.active,
+                                    })
+                                  }
+                                  className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                  title={
+                                    u.active
+                                      ? 'Tạm khóa tài khoản'
+                                      : 'Mở khóa tài khoản'
+                                  }
+                                  aria-label={
+                                    u.active ? `Khóa ${u.name}` : `Mở khóa ${u.name}`
+                                  }
+                                >
+                                  {u.active ? (
+                                    <Lock className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteUser(u)}
+                                  className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                                  title="Xóa tài khoản"
+                                  aria-label={`Xóa tài khoản ${u.name}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
       {/* Create User Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
             className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
             onClick={() => setCreateOpen(false)}
@@ -362,7 +460,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            className="relative z-10 w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl"
+            className="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-xl border border-slate-200 bg-white shadow-xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -505,7 +603,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
       {/* Edit User / Password Reset Email Modal */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
             className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
             onClick={() => setEditingUser(null)}
@@ -514,7 +612,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl"
+            className="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-xl border border-slate-200 bg-white shadow-xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h2 className="text-base font-semibold text-slate-900 truncate pr-3">

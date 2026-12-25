@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, Menu, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Plus } from 'lucide-react';
 import {
   ActivityNotification,
   NavSection,
@@ -42,7 +42,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   markingNotifications = false,
   onSelectNotification,
   onMarkAllNotificationsRead,
-  onOpenMobileMenu,
   onNavigate,
   onPrimaryAction,
 }) => {
@@ -61,19 +60,69 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? 'Thêm mã việc'
       : 'Tạo công việc';
 
-  return (
-    <header className="sticky top-0 z-30 flex h-15 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 sm:px-6 lg:px-8 backdrop-blur-sm">
-      {/* Left Zone: Mobile toggle + Breadcrumb */}
-      <div className="flex min-w-0 items-center gap-3">
-        <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          className="inline-flex items-center justify-center rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
-          aria-label="Mở thanh điều hướng"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+  const mobileTitle =
+    activeSection === 'projects' && selectedProject
+      ? selectedProject.name
+      : SECTION_LABELS[activeSection];
 
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+      {/* Mobile Native-App Bar (< lg) */}
+      <div className="flex h-13 items-center justify-between gap-2 px-3 lg:hidden">
+        <div className="flex items-center min-w-[44px]">
+          {activeSection === 'projects' && selectedProject ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('projects', null)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95"
+              aria-label="Quay lại danh sách dự án"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate('overview', null)}
+              className="inline-flex h-10 items-center justify-center rounded-xl px-1.5 active:scale-95"
+              aria-label="Về trang Tổng quan Hoàng Gia"
+            >
+              <img
+                src="/assets/aistudio/image_65c3a754.png"
+                alt="Logo Hoàng Gia"
+                className="h-7 w-auto object-contain"
+              />
+            </button>
+          )}
+        </div>
+
+        <h2 className="flex-1 truncate text-center text-sm font-bold tracking-tight text-slate-900">
+          {mobileTitle}
+        </h2>
+
+        <div className="flex items-center justify-end gap-1 min-w-[44px]">
+          <NotificationBell
+            notifications={notifications}
+            lastSeenAt={notificationLastSeenAt}
+            markingAll={markingNotifications}
+            onSelectNotification={onSelectNotification}
+            onMarkAllRead={onMarkAllNotificationsRead}
+          />
+          {activeSection !== 'accounts' && canCreate && (
+            <button
+              type="button"
+              onClick={onPrimaryAction}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white hover:bg-blue-700 active:scale-95 transition-transform"
+              aria-label={primaryActionLabel}
+              title={primaryActionLabel}
+            >
+              <Plus className="h-4.5 w-4.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop Top Bar (lg+) */}
+      <div className="hidden lg:flex h-15 items-center justify-between gap-4 px-8">
         <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-1.5 text-sm">
           <button
             type="button"
@@ -94,7 +143,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 Dự án
               </button>
               <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
-              <span className="truncate font-semibold text-slate-900 max-w-[200px] sm:max-w-[360px]">
+              <span className="truncate font-semibold text-slate-900 max-w-[360px]">
                 {selectedProject.name}
               </span>
             </>
@@ -104,34 +153,33 @@ export const TopBar: React.FC<TopBarProps> = ({
             </span>
           )}
         </nav>
-      </div>
 
-      {/* Right Zone: Notification Bell + Primary CTA or Read-only status */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <NotificationBell
-          notifications={notifications}
-          lastSeenAt={notificationLastSeenAt}
-          markingAll={markingNotifications}
-          onSelectNotification={onSelectNotification}
-          onMarkAllRead={onMarkAllNotificationsRead}
-        />
+        <div className="flex items-center gap-2.5 shrink-0">
+          <NotificationBell
+            notifications={notifications}
+            lastSeenAt={notificationLastSeenAt}
+            markingAll={markingNotifications}
+            onSelectNotification={onSelectNotification}
+            onMarkAllRead={onMarkAllNotificationsRead}
+          />
 
-        {activeSection !== 'accounts' && canCreate ? (
-          <button
-            type="button"
-            onClick={onPrimaryAction}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            <span className="hidden sm:inline">{primaryActionLabel}</span>
-            <span className="sm:hidden">Thêm</span>
-          </button>
-        ) : userRole === 'viewer' ? (
-          <span className="hidden sm:inline text-xs font-medium text-slate-500 whitespace-nowrap">
-            Chế độ chỉ xem
-          </span>
-        ) : null}
+          {activeSection !== 'accounts' && canCreate ? (
+            <button
+              type="button"
+              onClick={onPrimaryAction}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>{primaryActionLabel}</span>
+            </button>
+          ) : userRole === 'viewer' ? (
+            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+              Chế độ chỉ xem
+            </span>
+          ) : null}
+        </div>
       </div>
     </header>
   );
 };
+

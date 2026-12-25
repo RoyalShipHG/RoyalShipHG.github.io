@@ -90,6 +90,7 @@ import { TaskCatalogView } from './components/TaskCatalogView';
 import { TasksWorkspace } from './components/TasksWorkspace';
 import { TeamView } from './components/TeamView';
 import { TopBar } from './components/TopBar';
+import { MobileBottomNav } from './components/MobileBottomNav';
 
 interface ToastMessage {
   id: number;
@@ -1419,7 +1420,7 @@ export default function App() {
           onPrimaryAction={handlePrimaryAction}
         />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="flex-1 px-3.5 pt-4 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pb-6">
           <div className="mx-auto max-w-[1360px]">
             {loadingWorkspace && (
               <div className="mb-4 text-xs text-slate-500">
@@ -1467,6 +1468,7 @@ export default function App() {
                 onEditTask={(task) => setTaskModalState({ open: true, task })}
                 onCreateTask={() => setTaskModalState({ open: true, task: null })}
                 onOpenProject={handleOpenProject}
+                onSwitchPlanTab={(nextSec) => handleNavigate(nextSec, null)}
                 onExportNotify={showToast}
               />
             )}
@@ -1490,6 +1492,7 @@ export default function App() {
                 onChangeTaskStatus={handleChangeTaskStatus}
                 onEditTask={(task) => setTaskModalState({ open: true, task })}
                 onOpenProject={handleOpenProject}
+                onSwitchPlanTab={(nextSec) => handleNavigate(nextSec, null)}
                 onExportNotify={showToast}
               />
             )}
@@ -1659,6 +1662,13 @@ export default function App() {
         </main>
       </div>
 
+      <MobileBottomNav
+        activeSection={activeSection}
+        tasks={sortedTasks}
+        onNavigate={handleNavigate}
+        onOpenMoreMenu={() => setMobileMenuOpen(true)}
+      />
+
       {/* Modals */}
       <TaskModal
         open={taskModalState.open}
@@ -1774,7 +1784,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-lg border px-4 py-3 text-xs font-medium shadow-lg ${
+          className={`fixed bottom-20 left-4 right-4 sm:left-auto sm:right-5 lg:bottom-5 z-50 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-lg ${
             toast.type === 'error'
               ? 'border-rose-200 bg-rose-50 text-rose-800'
               : 'border-slate-200 bg-white text-slate-800'

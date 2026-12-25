@@ -10,6 +10,7 @@
     font-family: var(--font-sans);
     background-color: #f8fafc;
     color: #0f172a;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .tabular-nums {

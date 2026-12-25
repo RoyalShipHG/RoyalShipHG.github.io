@@ -60,6 +60,7 @@ interface PersonalPlanViewProps {
   onEditTask: (task: Task) => void;
   onOpenProject: (projectId: string) => void;
   onExportNotify?: (text: string, type?: 'success' | 'error') => void;
+  onSwitchPlanTab?: (section: 'general-plan' | 'personal-plan') => void;
 }
 
 function isPlanUpdated(plan?: WeeklyPlan): boolean {
@@ -86,6 +87,7 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
   onEditTask,
   onOpenProject,
   onExportNotify,
+  onSwitchPlanTab,
 }) => {
   const isAdmin = currentUser.role === 'admin';
   const currentUserEmail = currentUser.email.trim().toLowerCase();
@@ -308,14 +310,34 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
   const rangeLabel = formatWeekRangeVN(weekKey);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
+      {/* Mobile Plan Switcher */}
+      {onSwitchPlanTab && (
+        <div className="lg:hidden grid grid-cols-2 rounded-xl bg-slate-200/70 p-1">
+          <button
+            type="button"
+            onClick={() => onSwitchPlanTab('general-plan')}
+            className="min-h-[38px] rounded-lg text-xs font-medium text-slate-600 active:text-slate-900"
+          >
+            Kế hoạch chung
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchPlanTab('personal-plan')}
+            className="min-h-[38px] rounded-lg bg-white text-xs font-semibold text-slate-900 shadow-2xs"
+          >
+            Kế hoạch cá nhân
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Kế hoạch cá nhân
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-slate-500">
             Tổng hợp đầy đủ {members.length} thành viên công ty trong {periodLabel} ({rangeLabel}) ·{' '}
             <span className="font-medium text-slate-700 tabular-nums">
               {updatedCount}/{members.length} đã cập nhật ghi chú tuần
@@ -420,154 +442,288 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-2.5 pl-5 pr-3">Thành viên</th>
-                  <th className="py-2.5 px-3">Ghi chú tuần</th>
-                  <th className="py-2.5 px-3 text-right tabular-nums">Tổng</th>
-                  <th className="py-2.5 px-3 text-right tabular-nums">Cần làm</th>
-                  <th className="py-2.5 px-3 text-right tabular-nums">Đang làm</th>
-                  <th className="py-2.5 px-3 text-right tabular-nums">Chờ duyệt</th>
-                  <th className="py-2.5 px-3 text-right tabular-nums">Xong</th>
-                  <th className="py-2.5 px-3 text-right tabular-nums">Quá hạn</th>
-                  <th className="py-2.5 pl-3 pr-5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredRows.map((row) => {
-                  const isSelected = selectedMemberId === row.member.id;
-                  const isExportingRow = exportingKey === row.member.id;
+          <>
+            {/* Mobile Member Plan Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredRows.map((row) => {
+                const isSelected = selectedMemberId === row.member.id;
+                const isExportingRow = exportingKey === row.member.id;
 
-                  return (
-                    <tr
-                      key={row.member.id}
-                      onClick={() =>
-                        setSelectedMemberId((cur) =>
-                          cur === row.member.id ? null : row.member.id
-                        )
-                      }
-                      className={`cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-blue-50/60'
-                          : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <td className="py-3 pl-5 pr-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar
-                            name={row.member.name}
-                            color={row.member.color}
-                            size="md"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-slate-900">
-                                {row.member.name}
+                return (
+                  <div
+                    key={`mob-pp-${row.member.id}`}
+                    onClick={() =>
+                      setSelectedMemberId((cur) =>
+                        cur === row.member.id ? null : row.member.id
+                      )
+                    }
+                    className={`p-3.5 space-y-3 cursor-pointer transition-colors ${
+                      isSelected ? 'bg-blue-50/50' : 'active:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar
+                          name={row.member.name}
+                          color={row.member.color}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-slate-900">
+                              {row.member.name}
+                            </span>
+                            {row.isMe && (
+                              <span className="text-[11px] font-medium text-blue-700 shrink-0">
+                                · Bạn
                               </span>
-                              {row.isMe && (
-                                <span className="text-[11px] font-medium text-blue-700">
-                                  · Của bạn
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {row.member.role}
-                            </div>
+                            )}
+                          </div>
+                          <div className="truncate text-xs text-slate-500">
+                            {row.member.role}
                           </div>
                         </div>
-                      </td>
+                      </div>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <div className="shrink-0 text-right text-[11px]">
                         {loadingPlans ? (
                           <span className="text-slate-400">Đang tải...</span>
                         ) : row.updated ? (
-                          <div>
-                            <div className="font-medium text-emerald-700">
-                              Đã cập nhật
-                            </div>
-                            {row.plan?.updatedAt && (
-                              <div className="text-[11px] text-slate-400">
-                                {formatRelativeDateTimeVN(row.plan.updatedAt)}
-                              </div>
-                            )}
-                          </div>
+                          <span className="font-semibold text-emerald-700">
+                            Đã cập nhật
+                          </span>
                         ) : (
-                          <span className="text-amber-700 font-medium">
+                          <span className="font-semibold text-amber-700">
                             Chưa cập nhật
                           </span>
                         )}
-                      </td>
+                      </div>
+                    </div>
 
-                      <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
-                        {row.total}
-                      </td>
-                      <td className="py-3 px-3 text-right text-slate-600 tabular-nums">
-                        {row.todo}
-                      </td>
-                      <td className="py-3 px-3 text-right text-blue-700 tabular-nums">
-                        {row.inProgress}
-                      </td>
-                      <td className="py-3 px-3 text-right text-amber-700 tabular-nums">
-                        {row.review}
-                      </td>
-                      <td className="py-3 px-3 text-right text-emerald-700 tabular-nums">
-                        {row.done}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums">
-                        {row.overdue > 0 ? (
-                          <span className="font-semibold text-rose-700">
-                            {row.overdue}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">0</span>
-                        )}
-                      </td>
-
-                      <td
-                        className="py-3 pl-3 pr-5 text-right whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
+                    <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] tabular-nums">
+                      <div className="rounded-lg bg-slate-50 py-1.5 px-1">
+                        <div className="text-slate-400">Tổng</div>
+                        <div className="font-bold text-slate-900">{row.total}</div>
+                      </div>
+                      <div className="rounded-lg bg-blue-50/70 py-1.5 px-1">
+                        <div className="text-blue-600/80">Đang làm</div>
+                        <div className="font-bold text-blue-700">{row.inProgress}</div>
+                      </div>
+                      <div className="rounded-lg bg-emerald-50/70 py-1.5 px-1">
+                        <div className="text-emerald-600/80">Xong</div>
+                        <div className="font-bold text-emerald-700">{row.done}</div>
+                      </div>
+                      <div
+                        className={`rounded-lg py-1.5 px-1 ${
+                          row.overdue > 0 ? 'bg-rose-50' : 'bg-slate-50'
+                        }`}
                       >
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedMemberId((cur) =>
-                                cur === row.member.id ? null : row.member.id
-                              )
-                            }
-                            className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                              isSelected
-                                ? 'bg-blue-600 text-white'
-                                : 'text-blue-600 hover:bg-blue-50'
-                            }`}
-                          >
-                            {isSelected ? 'Đang xem' : 'Xem chi tiết'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={(e) => handleExportOne(e, row.member)}
-                            disabled={exportingKey !== null}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap"
-                            title={`Xuất PDF tuần của ${row.member.name}`}
-                          >
-                            {isExportingRow ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
-                            ) : (
-                              <FileDown className="h-3.5 w-3.5 text-blue-600" />
-                            )}
-                            <span>PDF</span>
-                          </button>
+                        <div
+                          className={
+                            row.overdue > 0 ? 'text-rose-600' : 'text-slate-400'
+                          }
+                        >
+                          Quá hạn
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <div
+                          className={`font-bold ${
+                            row.overdue > 0 ? 'text-rose-700' : 'text-slate-500'
+                          }`}
+                        >
+                          {row.overdue}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex items-center gap-2 pt-0.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedMemberId((cur) =>
+                            cur === row.member.id ? null : row.member.id
+                          )
+                        }
+                        className={`flex-1 min-h-[38px] rounded-xl text-xs font-semibold transition-colors ${
+                          isSelected
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-blue-50 text-blue-700 active:bg-blue-100'
+                        }`}
+                      >
+                        {isSelected ? 'Đang xem chi tiết' : 'Xem chi tiết & ghi chú'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleExportOne(e, row.member)}
+                        disabled={exportingKey !== null}
+                        className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 active:bg-slate-50 disabled:opacity-50"
+                      >
+                        {isExportingRow ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                        ) : (
+                          <FileDown className="h-3.5 w-3.5 text-blue-600" />
+                        )}
+                        <span>PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-2.5 pl-5 pr-3">Thành viên</th>
+                    <th className="py-2.5 px-3">Ghi chú tuần</th>
+                    <th className="py-2.5 px-3 text-right tabular-nums">Tổng</th>
+                    <th className="py-2.5 px-3 text-right tabular-nums">Cần làm</th>
+                    <th className="py-2.5 px-3 text-right tabular-nums">Đang làm</th>
+                    <th className="py-2.5 px-3 text-right tabular-nums">Chờ duyệt</th>
+                    <th className="py-2.5 px-3 text-right tabular-nums">Xong</th>
+                    <th className="py-2.5 px-3 text-right tabular-nums">Quá hạn</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredRows.map((row) => {
+                    const isSelected = selectedMemberId === row.member.id;
+                    const isExportingRow = exportingKey === row.member.id;
+
+                    return (
+                      <tr
+                        key={row.member.id}
+                        onClick={() =>
+                          setSelectedMemberId((cur) =>
+                            cur === row.member.id ? null : row.member.id
+                          )
+                        }
+                        className={`cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-blue-50/60'
+                            : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="py-3 pl-5 pr-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar
+                              name={row.member.name}
+                              color={row.member.color}
+                              size="md"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-slate-900">
+                                  {row.member.name}
+                                </span>
+                                {row.isMe && (
+                                  <span className="text-[11px] font-medium text-blue-700">
+                                    · Của bạn
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {row.member.role}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          {loadingPlans ? (
+                            <span className="text-slate-400">Đang tải...</span>
+                          ) : row.updated ? (
+                            <div>
+                              <div className="font-medium text-emerald-700">
+                                Đã cập nhật
+                              </div>
+                              {row.plan?.updatedAt && (
+                                <div className="text-[11px] text-slate-400">
+                                  {formatRelativeDateTimeVN(row.plan.updatedAt)}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-amber-700 font-medium">
+                              Chưa cập nhật
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
+                          {row.total}
+                        </td>
+                        <td className="py-3 px-3 text-right text-slate-600 tabular-nums">
+                          {row.todo}
+                        </td>
+                        <td className="py-3 px-3 text-right text-blue-700 tabular-nums">
+                          {row.inProgress}
+                        </td>
+                        <td className="py-3 px-3 text-right text-amber-700 tabular-nums">
+                          {row.review}
+                        </td>
+                        <td className="py-3 px-3 text-right text-emerald-700 tabular-nums">
+                          {row.done}
+                        </td>
+                        <td className="py-3 px-3 text-right tabular-nums">
+                          {row.overdue > 0 ? (
+                            <span className="font-semibold text-rose-700">
+                              {row.overdue}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">0</span>
+                          )}
+                        </td>
+
+                        <td
+                          className="py-3 pl-3 pr-5 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedMemberId((cur) =>
+                                  cur === row.member.id ? null : row.member.id
+                                )
+                              }
+                              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                isSelected
+                                  ? 'bg-blue-600 text-white'
+                                  : 'text-blue-600 hover:bg-blue-50'
+                              }`}
+                            >
+                              {isSelected ? 'Đang xem' : 'Xem chi tiết'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => handleExportOne(e, row.member)}
+                              disabled={exportingKey !== null}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap"
+                              title={`Xuất PDF tuần của ${row.member.name}`}
+                            >
+                              {isExportingRow ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                              ) : (
+                                <FileDown className="h-3.5 w-3.5 text-blue-600" />
+                              )}
+                              <span>PDF</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -743,163 +899,48 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
                 {includeOverdueCarried ? ' hoặc tồn đọng quá hạn.' : '.'}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-white text-xs font-medium text-slate-500">
-                      <th className="py-2.5 pl-5 pr-3">Công việc</th>
-                      <th className="py-2.5 px-3">Mã hồ sơ</th>
-                      <th className="py-2.5 px-3">Dự án</th>
-                      <th className="py-2.5 px-3">Ưu tiên</th>
-                      <th className="py-2.5 px-3">Trạng thái</th>
-                      <th className="py-2.5 pl-3 pr-5 text-right">Hạn chót</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
-                    {selectedMemberTasks.map((task) => {
-                      const project = projectMap.get(task.projectId);
-                      const overdue = isTaskOverdue(task);
-                      const carried = isTaskCarriedOverForWeek(task, weekKey);
-                      const statusCfg = STATUS_CONFIG[task.status];
-                      const isUrl = Boolean(
-                        task.dossierPath && /^https?:\/\//i.test(task.dossierPath)
-                      );
+              <>
+                {/* Mobile Member Weekly Task Cards */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {selectedMemberTasks.map((task) => {
+                    const project = projectMap.get(task.projectId);
+                    const overdue = isTaskOverdue(task);
+                    const carried = isTaskCarriedOverForWeek(task, weekKey);
+                    const statusCfg = STATUS_CONFIG[task.status];
 
-                      return (
-                        <tr
-                          key={task.id}
-                          onClick={() => onEditTask(task)}
-                          className="cursor-pointer hover:bg-slate-50 transition-colors"
-                        >
-                          <td className="py-3 pl-5 pr-3 max-w-[340px]">
-                            <div className="flex items-start gap-2">
+                    return (
+                      <div
+                        key={`mob-memtask-${task.id}`}
+                        onClick={() => onEditTask(task)}
+                        className="p-3.5 space-y-2 cursor-pointer active:bg-slate-50 transition-colors"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {task.taskCode && (
-                                <span className="mt-0.5 shrink-0 font-mono text-[11px] font-semibold text-blue-700">
+                                <span className="font-mono text-[11px] font-semibold text-blue-700">
                                   {task.taskCode}
                                 </span>
                               )}
-                              <div className="min-w-0">
-                                <div className="font-semibold text-slate-900 leading-snug">
-                                  {task.title}
-                                </div>
-                                {carried && (
-                                  <div className="mt-0.5 text-[11px] font-medium text-amber-700">
-                                    Tồn đọng từ tuần trước
-                                  </div>
-                                )}
-                              </div>
+                              {task.dossierCode && (
+                                <span className="font-mono text-[11px] text-slate-500">
+                                  · {task.dossierCode}
+                                </span>
+                              )}
                             </div>
-                          </td>
-
-                          <td
-                            className="py-3 px-3 whitespace-nowrap"
-                            onClick={
-                              task.dossierPath ? (e) => e.stopPropagation() : undefined
-                            }
-                          >
-                            {task.dossierCode ? (
-                              <div className="font-mono text-[11px] font-medium text-slate-800">
-                                {task.dossierCode}
-                              </div>
-                            ) : (
-                              <span className="text-slate-400">—</span>
+                            <p className="mt-0.5 text-sm font-semibold text-slate-900 leading-snug">
+                              {task.title}
+                            </p>
+                            {carried && (
+                              <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                Tồn đọng từ tuần trước
+                              </p>
                             )}
-                            {task.dossierPath ? (
-                              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                                <FolderOpen className="h-3 w-3 shrink-0" />
-                                {isUrl ? (
-                                  <a
-                                    href={task.dossierPath}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="max-w-[130px] truncate text-blue-600 hover:underline"
-                                    title={task.dossierPath}
-                                  >
-                                    Mở liên kết
-                                  </a>
-                                ) : (
-                                  <span
-                                    className="max-w-[120px] truncate font-mono"
-                                    title={task.dossierPath}
-                                  >
-                                    {task.dossierPath}
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={(e) =>
-                                    handleCopyPath(e, task.id, task.dossierPath!)
-                                  }
-                                  className="text-slate-400 hover:text-slate-800"
-                                  title="Sao chép đường dẫn"
-                                >
-                                  {copiedTaskId === task.id ? (
-                                    <Check className="h-3 w-3 text-emerald-600" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
-                                  )}
-                                </button>
-                                {isUrl && (
-                                  <a
-                                    href={task.dossierPath}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-slate-400 hover:text-blue-600"
-                                    title="Mở trong tab mới"
-                                  >
-                                    <ExternalLink className="h-3 w-3" />
-                                  </a>
-                                )}
-                              </div>
-                            ) : task.status === 'Chờ duyệt' ? (
-                              <div className="mt-0.5 text-[11px] font-medium text-amber-700">
-                                Thiếu đường dẫn hồ sơ
-                              </div>
-                            ) : null}
-                          </td>
+                          </div>
 
-                          <td
-                            className="py-3 px-3 whitespace-nowrap"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {project ? (
-                              <button
-                                type="button"
-                                onClick={() => onOpenProject(project.id)}
-                                className="font-medium text-slate-700 hover:text-blue-600 hover:underline"
-                              >
-                                {project.name}
-                              </button>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </td>
-
-                          <td className="py-3 px-3 whitespace-nowrap">
-                            <PriorityLabel priority={task.priority} />
-                          </td>
-
-                          <td
-                            className="py-3 px-3 whitespace-nowrap"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {canEditTasks ? (
-                              <InlineStatusSelect
-                                value={task.status}
-                                onChange={(status) =>
-                                  onChangeTaskStatus(task.id, status)
-                                }
-                              />
-                            ) : (
-                              <span className={`font-medium ${statusCfg.textClass}`}>
-                                {task.status}
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                          <div className="shrink-0 text-right">
                             <div
-                              className={`font-mono tabular-nums ${
+                              className={`font-mono text-xs tabular-nums ${
                                 overdue
                                   ? 'font-semibold text-rose-700'
                                   : 'text-slate-700'
@@ -907,18 +948,239 @@ export const PersonalPlanView: React.FC<PersonalPlanViewProps> = ({
                             >
                               {formatDateVN(task.dueDate)}
                             </div>
-                            {overdue && (
-                              <div className="mt-0.5 flex justify-end">
-                                <OverdueTag />
-                              </div>
+                            {overdue && <OverdueTag />}
+                          </div>
+                        </div>
+
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 pt-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 min-w-0">
+                            {project && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenProject(project.id)}
+                                className="truncate max-w-[140px] font-medium text-slate-700 hover:text-blue-600"
+                              >
+                                {project.name}
+                              </button>
                             )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <span aria-hidden="true">·</span>
+                            <PriorityLabel priority={task.priority} />
+                            {task.dossierPath && (
+                              <button
+                                type="button"
+                                onClick={(e) =>
+                                  handleCopyPath(e, task.id, task.dossierPath!)
+                                }
+                                className="inline-flex items-center gap-1 text-blue-600 font-medium"
+                              >
+                                {copiedTaskId === task.id ? (
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          {canEditTasks ? (
+                            <InlineStatusSelect
+                              value={task.status}
+                              onChange={(status) =>
+                                onChangeTaskStatus(task.id, status)
+                              }
+                            />
+                          ) : (
+                            <span className={`text-xs font-medium ${statusCfg.textClass}`}>
+                              {task.status}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-white text-xs font-medium text-slate-500">
+                        <th className="py-2.5 pl-5 pr-3">Công việc</th>
+                        <th className="py-2.5 px-3">Mã hồ sơ</th>
+                        <th className="py-2.5 px-3">Dự án</th>
+                        <th className="py-2.5 px-3">Ưu tiên</th>
+                        <th className="py-2.5 px-3">Trạng thái</th>
+                        <th className="py-2.5 pl-3 pr-5 text-right">Hạn chót</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {selectedMemberTasks.map((task) => {
+                        const project = projectMap.get(task.projectId);
+                        const overdue = isTaskOverdue(task);
+                        const carried = isTaskCarriedOverForWeek(task, weekKey);
+                        const statusCfg = STATUS_CONFIG[task.status];
+                        const isUrl = Boolean(
+                          task.dossierPath && /^https?:\/\//i.test(task.dossierPath)
+                        );
+
+                        return (
+                          <tr
+                            key={task.id}
+                            onClick={() => onEditTask(task)}
+                            className="cursor-pointer hover:bg-slate-50 transition-colors"
+                          >
+                            <td className="py-3 pl-5 pr-3 max-w-[340px]">
+                              <div className="flex items-start gap-2">
+                                {task.taskCode && (
+                                  <span className="mt-0.5 shrink-0 font-mono text-[11px] font-semibold text-blue-700">
+                                    {task.taskCode}
+                                  </span>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900 leading-snug">
+                                    {task.title}
+                                  </div>
+                                  {carried && (
+                                    <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                      Tồn đọng từ tuần trước
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+
+                            <td
+                              className="py-3 px-3 whitespace-nowrap"
+                              onClick={
+                                task.dossierPath ? (e) => e.stopPropagation() : undefined
+                              }
+                            >
+                              {task.dossierCode ? (
+                                <div className="font-mono text-[11px] font-medium text-slate-800">
+                                  {task.dossierCode}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                              {task.dossierPath ? (
+                                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                                  <FolderOpen className="h-3 w-3 shrink-0" />
+                                  {isUrl ? (
+                                    <a
+                                      href={task.dossierPath}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="max-w-[130px] truncate text-blue-600 hover:underline"
+                                      title={task.dossierPath}
+                                    >
+                                      Mở liên kết
+                                    </a>
+                                  ) : (
+                                    <span
+                                      className="max-w-[120px] truncate font-mono"
+                                      title={task.dossierPath}
+                                    >
+                                      {task.dossierPath}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) =>
+                                      handleCopyPath(e, task.id, task.dossierPath!)
+                                    }
+                                    className="text-slate-400 hover:text-slate-800"
+                                    title="Sao chép đường dẫn"
+                                  >
+                                    {copiedTaskId === task.id ? (
+                                      <Check className="h-3 w-3 text-emerald-600" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                  {isUrl && (
+                                    <a
+                                      href={task.dossierPath}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-slate-400 hover:text-blue-600"
+                                      title="Mở trong tab mới"
+                                    >
+                                      <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  )}
+                                </div>
+                              ) : task.status === 'Chờ duyệt' ? (
+                                <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                  Thiếu đường dẫn hồ sơ
+                                </div>
+                              ) : null}
+                            </td>
+
+                            <td
+                              className="py-3 px-3 whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {project ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenProject(project.id)}
+                                  className="font-medium text-slate-700 hover:text-blue-600 hover:underline"
+                                >
+                                  {project.name}
+                                </button>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <PriorityLabel priority={task.priority} />
+                            </td>
+
+                            <td
+                              className="py-3 px-3 whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {canEditTasks ? (
+                                <InlineStatusSelect
+                                  value={task.status}
+                                  onChange={(status) =>
+                                    onChangeTaskStatus(task.id, status)
+                                  }
+                                />
+                              ) : (
+                                <span className={`font-medium ${statusCfg.textClass}`}>
+                                  {task.status}
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                              <div
+                                className={`font-mono tabular-nums ${
+                                  overdue
+                                    ? 'font-semibold text-rose-700'
+                                    : 'text-slate-700'
+                                }`}
+                              >
+                                {formatDateVN(task.dueDate)}
+                              </div>
+                              {overdue && (
+                                <div className="mt-0.5 flex justify-end">
+                                  <OverdueTag />
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </section>

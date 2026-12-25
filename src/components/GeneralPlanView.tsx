@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   FileDown,
@@ -10,6 +12,8 @@ import {
   RotateCcw,
   Save,
   Search,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { Member, Project, Task, TaskStatus, WeeklyPlan } from '../types';
 import {
@@ -60,6 +64,7 @@ interface GeneralPlanViewProps {
   onCreateTask: () => void;
   onOpenProject: (projectId: string) => void;
   onExportNotify?: (text: string, type?: 'success' | 'error') => void;
+  onSwitchPlanTab?: (section: 'general-plan' | 'personal-plan') => void;
 }
 
 export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
@@ -80,6 +85,7 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
   onCreateTask,
   onOpenProject,
   onExportNotify,
+  onSwitchPlanTab,
 }) => {
   const [focus, setFocus] = useState('');
   const [goals, setGoals] = useState('');
@@ -87,6 +93,8 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
+  const [notesExpandedMobile, setNotesExpandedMobile] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Task filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -231,16 +239,41 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
 
   const periodLabel = formatWeekLabelVN(weekKey);
   const rangeLabel = formatWeekRangeVN(weekKey);
+  const activeTaskFilterCount =
+    (projectFilter !== 'all' ? 1 : 0) +
+    (assigneeFilter !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0) +
+    (dayFilter ? 1 : 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
+      {/* Mobile Plan Switcher */}
+      {onSwitchPlanTab && (
+        <div className="lg:hidden grid grid-cols-2 rounded-xl bg-slate-200/70 p-1">
+          <button
+            type="button"
+            onClick={() => onSwitchPlanTab('general-plan')}
+            className="min-h-[38px] rounded-lg bg-white text-xs font-semibold text-slate-900 shadow-2xs"
+          >
+            Kế hoạch chung
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchPlanTab('personal-plan')}
+            className="min-h-[38px] rounded-lg text-xs font-medium text-slate-600 active:text-slate-900"
+          >
+            Kế hoạch cá nhân
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Kế hoạch chung
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-slate-500">
             Trọng tâm và danh sách công việc toàn công ty trong {periodLabel} ({rangeLabel}).
           </p>
         </div>
@@ -274,30 +307,48 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
 
       {/* Weekly General Focus Card */}
       <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Trọng tâm &amp; mục tiêu chung — {periodLabel}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {loadingPlans
-                ? 'Đang tải ghi chú tuần...'
-                : generalPlan?.updatedAt
-                ? `Cập nhật ${formatRelativeDateTimeVN(generalPlan.updatedAt)}${
-                    generalPlan.updatedByName ? ` · bởi ${generalPlan.updatedByName}` : ''
-                  }`
-                : 'Chưa có ghi chú trọng tâm cho tuần này.'}
-              {!canEditPlan && (
-                <span>
-                  {' '}
-                  · Chỉ Quản trị viên chỉnh sửa mục này
-                </span>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 px-4 sm:px-5 py-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Trọng tâm &amp; mục tiêu chung — {periodLabel}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {loadingPlans
+                  ? 'Đang tải ghi chú tuần...'
+                  : generalPlan?.updatedAt
+                  ? `Cập nhật ${formatRelativeDateTimeVN(generalPlan.updatedAt)}${
+                      generalPlan.updatedByName ? ` · bởi ${generalPlan.updatedByName}` : ''
+                    }`
+                  : 'Chưa có ghi chú trọng tâm cho tuần này.'}
+                {!canEditPlan && (
+                  <span>
+                    {' '}
+                    · Chỉ Quản trị viên chỉnh sửa mục này
+                  </span>
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNotesExpandedMobile((v) => !v)}
+              className="md:hidden inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700"
+            >
+              <span>{notesExpandedMobile ? 'Thu gọn' : 'Mở ghi chú'}</span>
+              {notesExpandedMobile ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
               )}
-            </p>
+            </button>
           </div>
 
           {canEditPlan && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div
+              className={`items-center gap-2 shrink-0 ${
+                notesExpandedMobile ? 'flex' : 'hidden md:flex'
+              }`}
+            >
               {isDirty && (
                 <button
                   type="button"
@@ -329,7 +380,22 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 p-5 lg:grid-cols-3">
+        {/* Mobile collapsed summary */}
+        {!notesExpandedMobile && (focus || goals || blockers) && (
+          <button
+            type="button"
+            onClick={() => setNotesExpandedMobile(true)}
+            className="md:hidden w-full px-4 py-2.5 text-left text-xs text-slate-600 bg-slate-50/50 truncate"
+          >
+            {focus || goals || blockers}
+          </button>
+        )}
+
+        <div
+          className={`grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-3 ${
+            notesExpandedMobile ? 'grid' : 'hidden md:grid'
+          }`}
+        >
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
               Trọng tâm tuần
@@ -477,7 +543,39 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Mobile Search + Filter Trigger */}
+          <div className="flex md:hidden items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm mã, việc, nhân sự..."
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileFilterOpen(true)}
+              className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium ${
+                activeTaskFilterCount > 0
+                  ? 'border-blue-200 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Lọc</span>
+              {activeTaskFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                  {activeTaskFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Desktop Filter Bar */}
+          <div className="hidden md:flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
@@ -546,6 +644,115 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
           </div>
         </div>
 
+        {/* Mobile Task Filter Bottom Sheet */}
+        {mobileFilterOpen && (
+          <div className="fixed inset-0 z-50 flex items-end md:hidden">
+            <div
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+              onClick={() => setMobileFilterOpen(false)}
+              aria-hidden="true"
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Lọc công việc tuần"
+              className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            >
+              <div className="flex justify-center pt-2.5 pb-1">
+                <div className="h-1 w-10 rounded-full bg-slate-300" />
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                <h3 className="text-base font-bold text-slate-900">
+                  Lọc công việc tuần
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterOpen(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 active:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="space-y-4 px-5 py-4 max-h-[70vh] overflow-y-auto">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Dự án
+                  </label>
+                  <select
+                    value={projectFilter}
+                    onChange={(e) => setProjectFilter(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="all">Tất cả dự án</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Người thực hiện
+                  </label>
+                  <select
+                    value={assigneeFilter}
+                    onChange={(e) => setAssigneeFilter(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="all">Tất cả nhân sự</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Trạng thái
+                  </label>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="all">Tất cả trạng thái</option>
+                    {TASK_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5 border-t border-slate-100 px-5 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setProjectFilter('all');
+                    setAssigneeFilter('all');
+                    setStatusFilter('all');
+                    setDayFilter(null);
+                    setMobileFilterOpen(false);
+                  }}
+                  className="flex-1 h-11 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 active:bg-slate-50"
+                >
+                  Đặt lại
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterOpen(false)}
+                  className="flex-1 h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white active:bg-blue-700"
+                >
+                  Áp dụng
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {filteredTasks.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <p className="text-sm font-medium text-slate-700">
@@ -556,191 +763,320 @@ export const GeneralPlanView: React.FC<GeneralPlanViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-2.5 pl-5 pr-3">Công việc</th>
-                  <th className="py-2.5 px-3">Mã hồ sơ</th>
-                  <th className="py-2.5 px-3">Dự án</th>
-                  <th className="py-2.5 px-3">Người thực hiện</th>
-                  <th className="py-2.5 px-3">Ưu tiên</th>
-                  <th className="py-2.5 px-3">Trạng thái</th>
-                  <th className="py-2.5 pl-3 pr-5 text-right">Hạn chót</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredTasks.map((task) => {
-                  const project = projectMap.get(task.projectId);
-                  const member = memberMap.get(task.assigneeId);
-                  const overdue = isTaskOverdue(task);
-                  const carried = isTaskCarriedOverForWeek(task, weekKey);
-                  const statusCfg = STATUS_CONFIG[task.status];
-                  const isUrl = Boolean(
-                    task.dossierPath && /^https?:\/\//i.test(task.dossierPath)
-                  );
+          <>
+            {/* Mobile Weekly Task Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredTasks.map((task) => {
+                const project = projectMap.get(task.projectId);
+                const member = memberMap.get(task.assigneeId);
+                const overdue = isTaskOverdue(task);
+                const carried = isTaskCarriedOverForWeek(task, weekKey);
+                const statusCfg = STATUS_CONFIG[task.status];
 
-                  return (
-                    <tr
-                      key={task.id}
-                      onClick={() => onEditTask(task)}
-                      className="cursor-pointer hover:bg-slate-50 transition-colors"
-                    >
-                      <td className="py-3 pl-5 pr-3 max-w-[320px]">
-                        <div className="flex items-start gap-2">
+                return (
+                  <div
+                    key={`mob-gp-${task.id}`}
+                    onClick={() => onEditTask(task)}
+                    className="p-3.5 space-y-2.5 cursor-pointer active:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {task.taskCode && (
-                            <span className="mt-0.5 shrink-0 font-mono text-[11px] font-semibold text-blue-700">
+                            <span className="font-mono text-[11px] font-semibold text-blue-700">
                               {task.taskCode}
                             </span>
                           )}
-                          <div className="min-w-0">
-                            <div className="font-semibold text-slate-900 leading-snug">
-                              {task.title}
-                            </div>
-                            {carried && (
-                              <div className="mt-0.5 text-[11px] font-medium text-amber-700">
-                                Tồn đọng từ tuần trước
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td
-                        className="py-3 px-3 whitespace-nowrap"
-                        onClick={task.dossierPath ? (e) => e.stopPropagation() : undefined}
-                      >
-                        {task.dossierCode ? (
-                          <div className="font-mono text-[11px] font-medium text-slate-800">
-                            {task.dossierCode}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                        {task.dossierPath ? (
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                            <FolderOpen className="h-3 w-3 shrink-0" />
-                            {isUrl ? (
-                              <a
-                                href={task.dossierPath}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="max-w-[140px] truncate text-blue-600 hover:underline"
-                                title={task.dossierPath}
-                              >
-                                Mở liên kết
-                              </a>
-                            ) : (
-                              <span
-                                className="max-w-[120px] truncate font-mono"
-                                title={task.dossierPath}
-                              >
-                                {task.dossierPath}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) =>
-                                handleCopyPath(e, task.id, task.dossierPath!)
-                              }
-                              className="text-slate-400 hover:text-slate-800"
-                              title="Sao chép đường dẫn"
-                            >
-                              {copiedTaskId === task.id ? (
-                                <Check className="h-3 w-3 text-emerald-600" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                            </button>
-                            {isUrl && (
-                              <a
-                                href={task.dossierPath}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-slate-400 hover:text-blue-600"
-                                title="Mở trong tab mới"
-                              >
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            )}
-                          </div>
-                        ) : task.status === 'Chờ duyệt' ? (
-                          <div className="mt-0.5 text-[11px] font-medium text-amber-700">
-                            Thiếu đường dẫn hồ sơ
-                          </div>
-                        ) : null}
-                      </td>
-
-                      <td
-                        className="py-3 px-3 whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {project ? (
-                          <button
-                            type="button"
-                            onClick={() => onOpenProject(project.id)}
-                            className="font-medium text-slate-700 hover:text-blue-600 hover:underline"
-                          >
-                            {project.name}
-                          </button>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        {member ? (
-                          <div className="inline-flex items-center gap-2">
-                            <Avatar name={member.name} color={member.color} size="sm" />
-                            <span className="font-medium text-slate-800">
-                              {member.name}
+                          {task.dossierCode && (
+                            <span className="font-mono text-[11px] text-slate-500">
+                              · {task.dossierCode}
                             </span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">Chưa giao</span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900 leading-snug">
+                          {task.title}
+                        </p>
+                        {carried && (
+                          <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                            Tồn đọng từ tuần trước
+                          </p>
                         )}
-                      </td>
+                      </div>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <PriorityLabel priority={task.priority} />
-                      </td>
-
-                      <td
-                        className="py-3 px-3 whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {canEditTasks ? (
-                          <InlineStatusSelect
-                            value={task.status}
-                            onChange={(status) => onChangeTaskStatus(task.id, status)}
-                          />
-                        ) : (
-                          <span className={`font-medium ${statusCfg.textClass}`}>
-                            {task.status}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                      <div className="shrink-0 text-right">
                         <div
-                          className={`font-mono tabular-nums ${
-                            overdue ? 'font-semibold text-rose-700' : 'text-slate-700'
+                          className={`font-mono text-xs tabular-nums ${
+                            overdue
+                              ? 'font-semibold text-rose-700'
+                              : 'text-slate-700'
                           }`}
                         >
                           {formatDateVN(task.dueDate)}
                         </div>
-                        {overdue && (
-                          <div className="mt-0.5 flex justify-end">
-                            <OverdueTag />
+                        {overdue && <OverdueTag />}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                      {project && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenProject(project.id);
+                          }}
+                          className="truncate max-w-[170px] font-medium text-slate-700 hover:text-blue-600"
+                        >
+                          {project.name}
+                        </button>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <PriorityLabel priority={task.priority} />
+                      {task.dossierPath && (
+                        <button
+                          type="button"
+                          onClick={(e) =>
+                            handleCopyPath(e, task.id, task.dossierPath!)
+                          }
+                          className="inline-flex items-center gap-1 text-blue-600 font-medium"
+                        >
+                          {copiedTaskId === task.id ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-600" />
+                              <span className="text-emerald-700">Đã chép</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Đường dẫn</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    <div
+                      className="flex items-center justify-between gap-2 pt-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {member ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar
+                            name={member.name}
+                            color={member.color}
+                            size="xs"
+                          />
+                          <span className="truncate text-xs font-medium text-slate-800">
+                            {member.name}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">Chưa giao</span>
+                      )}
+
+                      {canEditTasks ? (
+                        <InlineStatusSelect
+                          value={task.status}
+                          onChange={(status) => onChangeTaskStatus(task.id, status)}
+                        />
+                      ) : (
+                        <span className={`text-xs font-medium ${statusCfg.textClass}`}>
+                          {task.status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-2.5 pl-5 pr-3">Công việc</th>
+                    <th className="py-2.5 px-3">Mã hồ sơ</th>
+                    <th className="py-2.5 px-3">Dự án</th>
+                    <th className="py-2.5 px-3">Người thực hiện</th>
+                    <th className="py-2.5 px-3">Ưu tiên</th>
+                    <th className="py-2.5 px-3">Trạng thái</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right">Hạn chót</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredTasks.map((task) => {
+                    const project = projectMap.get(task.projectId);
+                    const member = memberMap.get(task.assigneeId);
+                    const overdue = isTaskOverdue(task);
+                    const carried = isTaskCarriedOverForWeek(task, weekKey);
+                    const statusCfg = STATUS_CONFIG[task.status];
+                    const isUrl = Boolean(
+                      task.dossierPath && /^https?:\/\//i.test(task.dossierPath)
+                    );
+
+                    return (
+                      <tr
+                        key={task.id}
+                        onClick={() => onEditTask(task)}
+                        className="cursor-pointer hover:bg-slate-50 transition-colors"
+                      >
+                        <td className="py-3 pl-5 pr-3 max-w-[320px]">
+                          <div className="flex items-start gap-2">
+                            {task.taskCode && (
+                              <span className="mt-0.5 shrink-0 font-mono text-[11px] font-semibold text-blue-700">
+                                {task.taskCode}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-900 leading-snug">
+                                {task.title}
+                              </div>
+                              {carried && (
+                                <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                  Tồn đọng từ tuần trước
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+
+                        <td
+                          className="py-3 px-3 whitespace-nowrap"
+                          onClick={task.dossierPath ? (e) => e.stopPropagation() : undefined}
+                        >
+                          {task.dossierCode ? (
+                            <div className="font-mono text-[11px] font-medium text-slate-800">
+                              {task.dossierCode}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                          {task.dossierPath ? (
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                              <FolderOpen className="h-3 w-3 shrink-0" />
+                              {isUrl ? (
+                                <a
+                                  href={task.dossierPath}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="max-w-[140px] truncate text-blue-600 hover:underline"
+                                  title={task.dossierPath}
+                                >
+                                  Mở liên kết
+                                </a>
+                              ) : (
+                                <span
+                                  className="max-w-[120px] truncate font-mono"
+                                  title={task.dossierPath}
+                                >
+                                  {task.dossierPath}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) =>
+                                  handleCopyPath(e, task.id, task.dossierPath!)
+                                }
+                                className="text-slate-400 hover:text-slate-800"
+                                title="Sao chép đường dẫn"
+                              >
+                                {copiedTaskId === task.id ? (
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
+                              {isUrl && (
+                                <a
+                                  href={task.dossierPath}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-slate-400 hover:text-blue-600"
+                                  title="Mở trong tab mới"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          ) : task.status === 'Chờ duyệt' ? (
+                            <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+                              Thiếu đường dẫn hồ sơ
+                            </div>
+                          ) : null}
+                        </td>
+
+                        <td
+                          className="py-3 px-3 whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {project ? (
+                            <button
+                              type="button"
+                              onClick={() => onOpenProject(project.id)}
+                              className="font-medium text-slate-700 hover:text-blue-600 hover:underline"
+                            >
+                              {project.name}
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          {member ? (
+                            <div className="inline-flex items-center gap-2">
+                              <Avatar name={member.name} color={member.color} size="sm" />
+                              <span className="font-medium text-slate-800">
+                                {member.name}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Chưa giao</span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <PriorityLabel priority={task.priority} />
+                        </td>
+
+                        <td
+                          className="py-3 px-3 whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {canEditTasks ? (
+                            <InlineStatusSelect
+                              value={task.status}
+                              onChange={(status) => onChangeTaskStatus(task.id, status)}
+                            />
+                          ) : (
+                            <span className={`font-medium ${statusCfg.textClass}`}>
+                              {task.status}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                          <div
+                            className={`font-mono tabular-nums ${
+                              overdue ? 'font-semibold text-rose-700' : 'text-slate-700'
+                            }`}
+                          >
+                            {formatDateVN(task.dueDate)}
+                          </div>
+                          {overdue && (
+                            <div className="mt-0.5 flex justify-end">
+                              <OverdueTag />
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

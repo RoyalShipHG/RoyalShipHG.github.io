@@ -336,88 +336,142 @@ export const TaskCatalogView: React.FC<TaskCatalogViewProps> = ({
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
-                    <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">Mã mẫu</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Mã hồ sơ</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">
-                      Định dạng khi gán dự án
-                    </th>
-                    <th className="py-2.5 px-3">Nội dung chi tiết</th>
-                    <th className="py-2.5 px-3">Ghi chú mặc định</th>
-                    {isAdmin && (
-                      <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                        Thao tác
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredMasterTemplates.map((tpl) => (
-                    <tr key={tpl.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 pl-5 pr-3 align-top whitespace-nowrap">
+            <>
+              {/* Mobile Master Template Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {filteredMasterTemplates.map((tpl) => (
+                  <div key={`mob-mst-${tpl.id}`} className="p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
                           {tpl.code}
                         </span>
-                      </td>
-
-                      <td className="py-3 px-3 align-top whitespace-nowrap">
-                        {tpl.dossierCode ? (
+                        {tpl.dossierCode && (
                           <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
                             {tpl.dossierCode}
                           </span>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
                         )}
-                      </td>
-
-                      <td className="py-3 px-3 align-top whitespace-nowrap">
-                        <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                          [MÃ-DA]-{tpl.code}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3 align-top min-w-[260px] max-w-[420px]">
-                        <div className="font-medium text-slate-900 leading-snug">
-                          {tpl.title}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3 align-top min-w-[200px] max-w-[380px] text-xs text-slate-600 leading-relaxed">
-                        {tpl.notes || <span className="text-slate-400">—</span>}
-                      </td>
-
+                      </div>
                       {isAdmin && (
-                        <td className="py-3 pl-3 pr-5 align-top text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => onEditTemplate(tpl)}
-                              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                              title="Chỉnh sửa công việc mẫu"
-                              aria-label={`Chỉnh sửa ${tpl.code}`}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteTemplate(tpl)}
-                              className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                              title="Xóa công việc mẫu"
-                              aria-label={`Xóa ${tpl.code}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onEditTemplate(tpl)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 active:bg-slate-100"
+                            aria-label={`Chỉnh sửa ${tpl.code}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTemplate(tpl)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 active:bg-rose-50 active:text-rose-700"
+                            aria-label={`Xóa ${tpl.code}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900 leading-snug">
+                      {tpl.title}
+                    </p>
+                    {tpl.notes && (
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {tpl.notes}
+                      </p>
+                    )}
+                    <p className="font-mono text-[11px] text-slate-400">
+                      Khi gán: [MÃ-DA]-{tpl.code}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
+                      <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">Mã mẫu</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Mã hồ sơ</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">
+                        Định dạng khi gán dự án
+                      </th>
+                      <th className="py-2.5 px-3">Nội dung chi tiết</th>
+                      <th className="py-2.5 px-3">Ghi chú mặc định</th>
+                      {isAdmin && (
+                        <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                          Thao tác
+                        </th>
                       )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {filteredMasterTemplates.map((tpl) => (
+                      <tr key={tpl.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-3 pl-5 pr-3 align-top whitespace-nowrap">
+                          <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                            {tpl.code}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3 align-top whitespace-nowrap">
+                          {tpl.dossierCode ? (
+                            <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+                              {tpl.dossierCode}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 align-top whitespace-nowrap">
+                          <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                            [MÃ-DA]-{tpl.code}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3 align-top min-w-[260px] max-w-[420px]">
+                          <div className="font-medium text-slate-900 leading-snug">
+                            {tpl.title}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 align-top min-w-[200px] max-w-[380px] text-xs text-slate-600 leading-relaxed">
+                          {tpl.notes || <span className="text-slate-400">—</span>}
+                        </td>
+
+                        {isAdmin && (
+                          <td className="py-3 pl-3 pr-5 align-top text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => onEditTemplate(tpl)}
+                                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                                title="Chỉnh sửa công việc mẫu"
+                                aria-label={`Chỉnh sửa ${tpl.code}`}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteTemplate(tpl)}
+                                className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+                                title="Xóa công việc mẫu"
+                                aria-label={`Xóa ${tpl.code}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
       )}
@@ -486,89 +540,147 @@ export const TaskCatalogView: React.FC<TaskCatalogViewProps> = ({
                       Chưa có mã công việc nào trong danh mục của dự án này. Hãy bấm &ldquo;Chọn từ việc mẫu&rdquo; để nạp nhanh.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
-                            <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
-                              Mã công việc (ID)
-                            </th>
-                            <th className="py-2.5 px-3 whitespace-nowrap">Mã hồ sơ</th>
-                            <th className="py-2.5 px-3">Nội dung chi tiết</th>
-                            <th className="py-2.5 px-3">Ghi chú</th>
-                            <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                              Thao tác
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-sm">
-                          {items.map((tpl) => (
-                            <tr
-                              key={tpl.id}
-                              className="hover:bg-slate-50 transition-colors"
-                            >
-                              <td className="py-3 pl-5 pr-3 align-top whitespace-nowrap">
+                    <>
+                      {/* Mobile Project Template Cards */}
+                      <div className="md:hidden divide-y divide-slate-100">
+                        {items.map((tpl) => (
+                          <div key={`mob-pt-${tpl.id}`} className="p-3.5 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
                                   {tpl.code}
                                 </span>
-                              </td>
-
-                              <td className="py-3 px-3 align-top whitespace-nowrap">
-                                {tpl.dossierCode ? (
+                                {tpl.dossierCode && (
                                   <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
                                     {tpl.dossierCode}
                                   </span>
-                                ) : (
-                                  <span className="text-xs text-slate-400">—</span>
                                 )}
-                              </td>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => onAssignFromTemplate(tpl)}
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700 active:bg-blue-100"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  <span>Giao việc</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onEditTemplate(tpl)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 active:bg-slate-100"
+                                  aria-label={`Chỉnh sửa ${tpl.code}`}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteTemplate(tpl)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 active:bg-rose-50 active:text-rose-700"
+                                  aria-label={`Xóa ${tpl.code}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
 
-                              <td className="py-3 px-3 align-top min-w-[260px] max-w-[440px]">
-                                <div className="font-medium text-slate-900 leading-snug">
-                                  {tpl.title}
-                                </div>
-                              </td>
+                            <p className="text-sm font-semibold text-slate-900 leading-snug">
+                              {tpl.title}
+                            </p>
+                            {tpl.notes && (
+                              <p className="text-xs text-slate-600 leading-relaxed">
+                                {tpl.notes}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
 
-                              <td className="py-3 px-3 align-top min-w-[200px] max-w-[380px] text-xs text-slate-600 leading-relaxed">
-                                {tpl.notes || <span className="text-slate-400">—</span>}
-                              </td>
-
-                              <td className="py-3 pl-3 pr-5 align-top text-right whitespace-nowrap">
-                                <div className="inline-flex items-center justify-end gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => onAssignFromTemplate(tpl)}
-                                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition-colors"
-                                    title={`Giao việc với mã ${tpl.code}`}
-                                  >
-                                    <Send className="h-3 w-3" />
-                                    <span>Giao việc</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onEditTemplate(tpl)}
-                                    className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                                    title="Chỉnh sửa mã công việc"
-                                    aria-label={`Chỉnh sửa ${tpl.code}`}
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onDeleteTemplate(tpl)}
-                                    className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                                    title="Xóa mã công việc"
-                                    aria-label={`Xóa ${tpl.code}`}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              </td>
+                      {/* Desktop Table */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
+                              <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
+                                Mã công việc (ID)
+                              </th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Mã hồ sơ</th>
+                              <th className="py-2.5 px-3">Nội dung chi tiết</th>
+                              <th className="py-2.5 px-3">Ghi chú</th>
+                              <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                                Thao tác
+                              </th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-sm">
+                            {items.map((tpl) => (
+                              <tr
+                                key={tpl.id}
+                                className="hover:bg-slate-50 transition-colors"
+                              >
+                                <td className="py-3 pl-5 pr-3 align-top whitespace-nowrap">
+                                  <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                                    {tpl.code}
+                                  </span>
+                                </td>
+
+                                <td className="py-3 px-3 align-top whitespace-nowrap">
+                                  {tpl.dossierCode ? (
+                                    <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+                                      {tpl.dossierCode}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">—</span>
+                                  )}
+                                </td>
+
+                                <td className="py-3 px-3 align-top min-w-[260px] max-w-[440px]">
+                                  <div className="font-medium text-slate-900 leading-snug">
+                                    {tpl.title}
+                                  </div>
+                                </td>
+
+                                <td className="py-3 px-3 align-top min-w-[200px] max-w-[380px] text-xs text-slate-600 leading-relaxed">
+                                  {tpl.notes || <span className="text-slate-400">—</span>}
+                                </td>
+
+                                <td className="py-3 pl-3 pr-5 align-top text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center justify-end gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => onAssignFromTemplate(tpl)}
+                                      className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition-colors"
+                                      title={`Giao việc với mã ${tpl.code}`}
+                                    >
+                                      <Send className="h-3 w-3" />
+                                      <span>Giao việc</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditTemplate(tpl)}
+                                      className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                                      title="Chỉnh sửa mã công việc"
+                                      aria-label={`Chỉnh sửa ${tpl.code}`}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onDeleteTemplate(tpl)}
+                                      className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+                                      title="Xóa mã công việc"
+                                      aria-label={`Xóa ${tpl.code}`}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
                 </section>
               ))}
@@ -580,7 +692,38 @@ export const TaskCatalogView: React.FC<TaskCatalogViewProps> = ({
                       Công việc thuộc dự án đã xóa ({groupedByProject.orphanItems.length})
                     </span>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {groupedByProject.orphanItems.map((tpl) => (
+                      <div key={`mob-orp-${tpl.id}`} className="p-3.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                            {tpl.code}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => onEditTemplate(tpl)}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 active:bg-slate-100"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteTemplate(tpl)}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 active:bg-rose-50 active:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-sm font-medium text-slate-900">{tpl.title}</p>
+                        {tpl.notes && (
+                          <p className="text-xs text-slate-600">{tpl.notes}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <tbody className="divide-y divide-slate-100 text-sm">
                         {groupedByProject.orphanItems.map((tpl) => (

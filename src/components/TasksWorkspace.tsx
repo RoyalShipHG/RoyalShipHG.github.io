@@ -11,6 +11,8 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import {
   MatrixGroupBy,
@@ -97,6 +99,8 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<TaskStatus | null>(null);
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [mobileKanbanStatus, setMobileKanbanStatus] = useState<TaskStatus>('Cần làm');
 
   const handleCopyPath = async (
     e: React.MouseEvent,
@@ -348,6 +352,12 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
   };
 
   const periodLabel = formatMonthVN(monthFilter);
+  const mobileActiveFilterCount =
+    (monthFilter !== currentMonth ? 1 : 0) +
+    (!lockedProjectId && projectFilter !== 'all' ? 1 : 0) +
+    (assigneeFilter !== 'all' ? 1 : 0) +
+    (priorityFilter !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0);
 
   return (
     <div className="space-y-4">
@@ -452,22 +462,61 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
               </button>
             )}
 
-            {/* Search Box */}
-            <div className="relative flex-1 sm:w-64 sm:flex-initial">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm mã ID, mã hồ sơ, tên công việc, ghi chú..."
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
-              />
+            {/* Search Box + Mobile Filter Trigger */}
+            <div className="flex flex-1 items-center gap-2 sm:flex-initial">
+              <div className="relative flex-1 sm:w-64 sm:flex-initial">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm mã, tên việc, ghi chú..."
+                  className="h-10 sm:h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(true)}
+                className={`inline-flex md:hidden h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  mobileActiveFilterCount > 0
+                    ? 'border-blue-200 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>Lọc</span>
+                {mobileActiveFilterCount > 0 && (
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-blue-600 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+                    {mobileActiveFilterCount}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Filter Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        {/* Mobile Compact Period & Count Summary */}
+        <div className="flex md:hidden items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 tabular-nums">
+          <span>
+            <strong className="font-semibold text-slate-900">
+              {filteredTasks.length}
+            </strong>{' '}
+            công việc · {periodLabel}
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap"
+            >
+              Đặt lại
+            </button>
+          )}
+        </div>
+
+        {/* Desktop Filter Row */}
+        <div className="hidden md:flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-2">
             <MonthFilterControl
               value={monthFilter}
@@ -572,25 +621,62 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
 
       {/* View 1: Kanban Board */}
       {viewMode === 'kanban' ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 items-start">
-          {TASK_STATUSES.map((status) => {
-            const colTasks = filteredTasks.filter((t) => t.status === status);
-            const cfg = STATUS_CONFIG[status];
-            const StatusIcon = cfg.icon;
-            const isDropTarget = dragOverColumn === status;
+        <div className="space-y-3">
+          {/* Mobile Kanban Status Tabs (< md) */}
+          <div
+            role="tablist"
+            aria-label="Cột trạng thái Kanban"
+            className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 md:hidden"
+          >
+            {TASK_STATUSES.map((status) => {
+              const count = filteredTasks.filter((t) => t.status === status).length;
+              const isSelected = mobileKanbanStatus === status;
+              const shortLabel =
+                status === 'Đang thực hiện' ? 'Đang làm' : status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setMobileKanbanStatus(status)}
+                  className={`flex flex-col items-center justify-center rounded-lg px-1 py-2 text-[11px] leading-tight transition-colors ${
+                    isSelected
+                      ? 'bg-white font-semibold text-blue-700 shadow-2xs'
+                      : 'font-medium text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span className="truncate max-w-full">{shortLabel}</span>
+                  <span className="mt-0.5 font-mono text-[10px] tabular-nums opacity-80">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-            return (
-              <div
-                key={status}
-                onDragOver={(e) => handleDragOverColumn(e, status)}
-                onDragLeave={() => setDragOverColumn(null)}
-                onDrop={(e) => handleDropOnColumn(e, status)}
-                className={`flex flex-col rounded-xl border transition-colors min-h-[260px] ${
-                  isDropTarget
-                    ? 'border-blue-500 bg-blue-50/40'
-                    : 'border-slate-200 bg-slate-100/65'
-                }`}
-              >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 items-start">
+            {TASK_STATUSES.map((status) => {
+              const colTasks = filteredTasks.filter((t) => t.status === status);
+              const cfg = STATUS_CONFIG[status];
+              const StatusIcon = cfg.icon;
+              const isDropTarget = dragOverColumn === status;
+              const isMobileActive = mobileKanbanStatus === status;
+
+              return (
+                <div
+                  key={status}
+                  onDragOver={(e) => handleDragOverColumn(e, status)}
+                  onDragLeave={() => setDragOverColumn(null)}
+                  onDrop={(e) => handleDropOnColumn(e, status)}
+                  className={`${
+                    isMobileActive ? 'flex' : 'hidden md:flex'
+                  } flex-col rounded-xl border transition-colors min-h-[220px] md:min-h-[260px] ${
+                    isDropTarget
+                      ? 'border-blue-500 bg-blue-50/40'
+                      : 'border-slate-200 bg-slate-100/65'
+                  }`}
+                >
                 {/* Column Header */}
                 <div className="flex items-center justify-between px-3.5 py-3 border-b border-slate-200/80">
                   <div className="flex items-center gap-2">
@@ -805,8 +891,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
                   )}
                 </div>
               </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       ) : (
         /* View 2: Manager Matrix / Grouped List View */
@@ -916,14 +1003,128 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Group Table */}
+                {/* Group Table (Desktop) & Cards (Mobile) */}
                 {section.tasks.length === 0 ? (
                   <div className="px-5 py-6 text-xs text-slate-400">
                     Chưa có công việc nào trong {periodLabel} thuộc nhóm này.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                  <>
+                    {/* Mobile Card List (< md) */}
+                    <div className="divide-y divide-slate-100 md:hidden">
+                      {section.tasks.map((task) => {
+                        const project = projectMap.get(task.projectId);
+                        const assignee = memberMap.get(task.assigneeId);
+                        const overdue = isTaskOverdue(task);
+                        return (
+                          <div
+                            key={task.id}
+                            onClick={() => onEditTask(task)}
+                            className="p-4 active:bg-slate-50 transition-colors space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {task.taskCode && (
+                                    <span className="font-mono text-[11px] font-semibold text-blue-700">
+                                      {task.taskCode}
+                                    </span>
+                                  )}
+                                  {task.dossierCode && (
+                                    <span className="font-mono text-[11px] text-slate-500">
+                                      HS: {task.dossierCode}
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="mt-0.5 text-sm font-semibold text-slate-900 leading-snug">
+                                  {task.title}
+                                </h4>
+                              </div>
+                              <PriorityLabel priority={task.priority} />
+                            </div>
+
+                            {task.notes && (
+                              <p className="text-xs text-slate-500 line-clamp-2">
+                                {task.notes}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {groupBy !== 'assignee' &&
+                                  (assignee ? (
+                                    <span className="inline-flex items-center gap-1.5 truncate">
+                                      <Avatar
+                                        name={assignee.name}
+                                        color={assignee.color}
+                                        size="xs"
+                                      />
+                                      <span className="truncate font-medium text-slate-700">
+                                        {assignee.name}
+                                      </span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400">Chưa giao</span>
+                                  ))}
+                                {groupBy !== 'project' && !lockedProjectId && project && (
+                                  <span className="truncate text-slate-500">
+                                    · {project.code || project.name}
+                                  </span>
+                                )}
+                              </div>
+
+                              <span
+                                className={`font-mono text-[11px] tabular-nums ${
+                                  overdue
+                                    ? 'font-semibold text-rose-700'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                {formatDateVN(task.dueDate)}
+                                {overdue ? ' · Quá hạn' : ''}
+                              </span>
+                            </div>
+
+                            <div
+                              className="flex items-center justify-between gap-2 pt-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {task.dossierPath ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) =>
+                                    handleCopyPath(e, task.id, task.dossierPath!)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 max-w-[55%]"
+                                >
+                                  <FolderOpen className="h-3 w-3 shrink-0 text-blue-600" />
+                                  <span className="truncate font-mono">
+                                    {copiedTaskId === task.id
+                                      ? 'Đã chép đường dẫn'
+                                      : task.dossierPath}
+                                  </span>
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">
+                                  Trạng thái:
+                                </span>
+                              )}
+                              <InlineStatusSelect
+                                value={task.status}
+                                disabled={readOnly}
+                                onChange={(nextStatus) =>
+                                  onChangeTaskStatus(task.id, nextStatus)
+                                }
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table (md+) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
                           <th className="py-2 pl-5 pr-3">Tên công việc &amp; Ghi chú</th>
@@ -1096,10 +1297,149 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = ({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </section>
             ))
           )}
+        </div>
+      )}
+
+      {/* Mobile Filter Bottom Sheet (< md) */}
+      {mobileFilterOpen && (
+        <div className="fixed inset-0 z-50 flex items-end md:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+            onClick={() => setMobileFilterOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Bộ lọc công việc"
+            className="relative z-10 w-full max-h-[85vh] flex flex-col rounded-t-3xl bg-white shadow-2xl pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="mx-auto my-2.5 h-1.5 w-10 rounded-full bg-slate-300 shrink-0" />
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 pb-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Lọc công việc
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Đóng bộ lọc"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Tháng / Kỳ hạn
+                </label>
+                <MonthFilterControl value={monthFilter} onChange={setMonthFilter} />
+              </div>
+
+              {!lockedProjectId && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Dự án
+                  </label>
+                  <select
+                    value={projectFilter}
+                    onChange={(e) => setProjectFilter(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="all">Tất cả dự án</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code ? `[${p.code}] ` : ''}
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Người thực hiện
+                </label>
+                <select
+                  value={assigneeFilter}
+                  onChange={(e) => setAssigneeFilter(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                >
+                  <option value="all">Tất cả nhân sự</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Độ ưu tiên
+                  </label>
+                  <select
+                    value={priorityFilter}
+                    onChange={(e) => setPriorityFilter(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="all">Mọi ưu tiên</option>
+                    {PRIORITIES.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Trạng thái
+                  </label>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="all">Tất cả</option>
+                    {TASK_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 border-t border-slate-200 px-5 py-3.5 bg-slate-50/70">
+              <button
+                type="button"
+                onClick={() => {
+                  resetFilters();
+                  setMobileFilterOpen(false);
+                }}
+                className="flex-1 h-11 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Đặt lại
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(false)}
+                className="flex-1 h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Xem {filteredTasks.length} việc
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

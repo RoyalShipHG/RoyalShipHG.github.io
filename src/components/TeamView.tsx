@@ -188,7 +188,150 @@ export const TeamView: React.FC<TeamViewProps> = ({
         </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Member Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {filteredMembers.map((member) => {
+              const memberTasks = monthTasks.filter(
+                (t) => t.assigneeId === member.id
+              );
+              const activeCount = memberTasks.filter(
+                (t) => t.status !== 'Hoàn thành'
+              ).length;
+              const completedCount = memberTasks.filter(
+                (t) => t.status === 'Hoàn thành'
+              ).length;
+              const overdueCount = memberTasks.filter((t) =>
+                isTaskOverdue(t)
+              ).length;
+              const managedProjects = projects.filter(
+                (p) => p.managerId === member.id
+              ).length;
+              const isExportingRow = exportingKey === member.id;
+
+              return (
+                <div
+                  key={`mob-tm-${member.id}`}
+                  onClick={() => onViewMemberTasks(member.id, monthFilter)}
+                  className="p-4 space-y-3 cursor-pointer active:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar name={member.name} color={member.color} size="md" />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-slate-900">
+                          {member.name}
+                        </div>
+                        <div className="truncate text-xs text-slate-500">
+                          {member.role}
+                        </div>
+                      </div>
+                    </div>
+                    {canManageTeam && (
+                      <div
+                        className="flex items-center gap-1 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onEditMember(member)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 active:bg-slate-100"
+                          aria-label={`Chỉnh sửa ${member.name}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteMember(member)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 active:bg-rose-50 active:text-rose-700"
+                          aria-label={`Xóa ${member.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <a
+                      href={`mailto:${member.email}`}
+                      className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-blue-600 truncate max-w-full"
+                    >
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <span className="truncate">{member.email}</span>
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-1.5 text-center text-[11px] tabular-nums">
+                    <div className="rounded-lg bg-slate-50 py-1.5 px-1">
+                      <div className="text-slate-400">DA QL</div>
+                      <div className="font-semibold text-slate-800">{managedProjects}</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 py-1.5 px-1">
+                      <div className="text-slate-400">Tổng</div>
+                      <div className="font-bold text-slate-900">{memberTasks.length}</div>
+                    </div>
+                    <div className="rounded-lg bg-blue-50/70 py-1.5 px-1">
+                      <div className="text-blue-600/80">Xử lý</div>
+                      <div className="font-bold text-blue-700">{activeCount}</div>
+                    </div>
+                    <div className="rounded-lg bg-emerald-50/70 py-1.5 px-1">
+                      <div className="text-emerald-600/80">Xong</div>
+                      <div className="font-bold text-emerald-700">{completedCount}</div>
+                    </div>
+                    <div
+                      className={`rounded-lg py-1.5 px-1 ${
+                        overdueCount > 0 ? 'bg-rose-50' : 'bg-slate-50'
+                      }`}
+                    >
+                      <div
+                        className={
+                          overdueCount > 0 ? 'text-rose-600' : 'text-slate-400'
+                        }
+                      >
+                        Trễ
+                      </div>
+                      <div
+                        className={`font-bold ${
+                          overdueCount > 0 ? 'text-rose-700' : 'text-slate-500'
+                        }`}
+                      >
+                        {overdueCount}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className="flex items-center gap-2 pt-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onViewMemberTasks(member.id, monthFilter)}
+                      className="flex-1 min-h-[40px] rounded-xl bg-blue-50 text-xs font-semibold text-blue-700 active:bg-blue-100"
+                    >
+                      Xem công việc
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExportMemberPdf(member)}
+                      disabled={exportingKey !== null}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 active:bg-slate-50 disabled:opacity-50"
+                    >
+                      {isExportingRow ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                      ) : (
+                        <FileDown className="h-3.5 w-3.5 text-blue-600" />
+                      )}
+                      <span>Xuất PDF</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
