@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ChevronRight, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Menu, Plus } from 'lucide-react';
 import {
   ActivityNotification,
   NavSection,
@@ -42,6 +42,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   markingNotifications = false,
   onSelectNotification,
   onMarkAllNotificationsRead,
+  onOpenMobileMenu,
   onNavigate,
   onPrimaryAction,
 }) => {
@@ -68,8 +69,24 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
       {/* Mobile Native-App Bar (< lg) */}
-      <div className="flex h-13 items-center justify-between gap-2 px-3 lg:hidden">
-        <div className="flex items-center min-w-[44px]">
+      <div className="flex h-13 items-center justify-between gap-2 px-2.5 lg:hidden">
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors active:scale-95 ${
+              activeSection === 'catalog' ||
+              activeSection === 'team' ||
+              activeSection === 'accounts'
+                ? 'bg-blue-50 text-blue-600'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            aria-label="Mở menu thêm"
+            title="Thêm"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+
           {activeSection === 'projects' && selectedProject ? (
             <button
               type="button"
@@ -83,13 +100,13 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('overview', null)}
-              className="inline-flex h-10 items-center justify-center rounded-xl px-1.5 active:scale-95"
+              className="inline-flex h-10 items-center justify-center rounded-xl px-1 active:scale-95"
               aria-label="Về trang Tổng quan Hoàng Gia"
             >
               <img
                 src="/assets/aistudio/image_65c3a754.png"
                 alt="Logo Hoàng Gia"
-                className="h-7 w-auto object-contain"
+                className="h-6.5 w-auto object-contain"
               />
             </button>
           )}
@@ -99,7 +116,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {mobileTitle}
         </h2>
 
-        <div className="flex items-center justify-end gap-1 min-w-[44px]">
+        <div className="flex items-center justify-end gap-1 shrink-0 min-w-[76px]">
           <NotificationBell
             notifications={notifications}
             lastSeenAt={notificationLastSeenAt}

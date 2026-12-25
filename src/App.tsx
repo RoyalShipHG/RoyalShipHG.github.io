@@ -1666,7 +1666,6 @@ export default function App() {
         activeSection={activeSection}
         tasks={sortedTasks}
         onNavigate={handleNavigate}
-        onOpenMoreMenu={() => setMobileMenuOpen(true)}
       />
 
       {/* Modals */}

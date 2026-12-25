@@ -4,7 +4,6 @@ import {
   CheckSquare,
   FolderKanban,
   LayoutDashboard,
-  Menu,
 } from 'lucide-react';
 import { NavSection, Task } from '../types';
 import { isTaskOverdue } from '../utils/formatters';
@@ -13,14 +12,12 @@ interface MobileBottomNavProps {
   activeSection: NavSection;
   tasks: Task[];
   onNavigate: (section: NavSection, projectId?: string | null) => void;
-  onOpenMoreMenu: () => void;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeSection,
   tasks,
   onNavigate,
-  onOpenMoreMenu,
 }) => {
   const attentionTaskCount = tasks.filter(
     (t) => t.status === 'Chờ duyệt' || isTaskOverdue(t)
@@ -29,10 +26,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   const isPlanActive =
     activeSection === 'general-plan' || activeSection === 'personal-plan';
-  const isMoreActive =
-    activeSection === 'catalog' ||
-    activeSection === 'team' ||
-    activeSection === 'accounts';
 
   const items: {
     id: string;
@@ -77,13 +70,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       active: activeSection === 'projects',
       onClick: () => onNavigate('projects', null),
     },
-    {
-      id: 'more',
-      label: 'Thêm',
-      icon: Menu,
-      active: isMoreActive,
-      onClick: onOpenMoreMenu,
-    },
   ];
 
   return (
@@ -91,7 +77,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       aria-label="Điều hướng di động"
       className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md lg:hidden pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid h-14 grid-cols-5 items-center">
+      <div className="grid h-14 grid-cols-4 items-center">
         {items.map((item) => {
           const Icon = item.icon;
           return (
